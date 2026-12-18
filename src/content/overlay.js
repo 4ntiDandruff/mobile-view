@@ -54,6 +54,7 @@
   }
 
   function mountOverlay(payload) {
+    if (activeInstance) unmountOverlay(false);
     previouslyFocused = document.activeElement;
     if (previouslyFocused && typeof previouslyFocused.blur === 'function') {
       try { previouslyFocused.blur(); } catch (_) {}
@@ -86,6 +87,10 @@
       }
     });
   }
+
+  window.addEventListener('pagehide', () => {
+    if (activeInstance) unmountOverlay(true);
+  });
 
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

@@ -26,6 +26,7 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
   function createBackgroundController(depsOverride) {
     const api = depsOverride || (typeof chrome !== 'undefined' ? chrome : null);
     const inFlightToggles = new Set();
+    let standaloneScriptQueue = Promise.resolve();
     let cachedCss = null;
 
     async function loadCssText() {
@@ -44,20 +45,24 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
       try { return (api.runtime.getManifest && api.runtime.getManifest().version) || '2.0.0'; } catch (_) { return '2.0.0'; }
     }
 
-    async function setStandaloneSubframeScripts(active) {
+    function setStandaloneSubframeScripts(active) {
       const sc = api && api.scripting;
-      if (!sc || typeof sc.registerContentScripts !== 'function' || typeof sc.unregisterContentScripts !== 'function') return;
-      try {
-        await sc.unregisterContentScripts({ ids: Array.from(STANDALONE_SCRIPT_IDS) }).catch(() => {});
-        if (!active) return;
-        const base = { matches: ['http://*/*', 'https://*/*', 'file://*/*'], allFrames: true, runAt: 'document_end', persistAcrossSessions: false };
-        await sc.registerContentScripts([
-          { ...base, id: STANDALONE_SCRIPT_IDS[0], js: Array.from(TOUCH_MAIN_FILES), world: 'MAIN' },
-          { ...base, id: STANDALONE_SCRIPT_IDS[1], js: Array.from(TOUCH_ISOLATED_FILES), world: 'ISOLATED' }
-        ]);
-      } catch (err) {
-        console.warn('[Mobile View] standalone script sync:', err && err.message ? err.message : err);
-      }
+      if (!sc || typeof sc.registerContentScripts !== 'function' || typeof sc.unregisterContentScripts !== 'function') return Promise.resolve();
+      const task = async () => {
+        try {
+          await sc.unregisterContentScripts({ ids: Array.from(STANDALONE_SCRIPT_IDS) }).catch(() => {});
+          if (!active) return;
+          const base = { matches: ['http://*/*', 'https://*/*', 'file://*/*'], allFrames: true, runAt: 'document_end', persistAcrossSessions: false };
+          await sc.registerContentScripts([
+            { ...base, id: STANDALONE_SCRIPT_IDS[0], js: Array.from(TOUCH_MAIN_FILES), world: 'MAIN' },
+            { ...base, id: STANDALONE_SCRIPT_IDS[1], js: Array.from(TOUCH_ISOLATED_FILES), world: 'ISOLATED' }
+          ]);
+        } catch (err) {
+          console.warn('[Mobile View] standalone script sync:', err && err.message ? err.message : err);
+        }
+      };
+      standaloneScriptQueue = standaloneScriptQueue.catch(() => {}).then(task);
+      return standaloneScriptQueue;
     }
 
     async function openStandaloneFallback(rawUrl) {
@@ -181,11 +186,29 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
           return syncSubframeTouch(tabId, message, senderUrl);
         case constants.ACTIONS.INSPECT_CAPTURED:
           if (!tabId) return { ok: false, code: constants.ERROR_CODES.UNSUPPORTED_TAB, message: 'No sender tab' };
-          try { await api.tabs.sendMessage(tabId, message, { frameId: 0 }); } catch (_) {}
-          return { ok: true, data: { relayed: true } };
+          try {
+            await api.tabs.sendMessage(tabId, message, { frameId: 0 });
+            return { ok: true, data: { relayed: true } };
+          } catch (err) {
+            return { ok: false, code: constants.ERROR_CODES.UNSUPPORTED_TAB, message: err && err.message ? err.message : 'Inspect relay failed' };
+          }
         default:
           return { ok: false, code: constants.ERROR_CODES.UNKNOWN_ACTION, message: `Unknown IPC action: ${message.action}` };
       }
+    }
+
+    async function handleTabUpdated(tabId, changeInfo, tab) {
+      if (!changeInfo || (typeof changeInfo.url !== 'string' && changeInfo.discarded !== true)) return { ok: true, data: { ignored: true } };
+      const activeMap = await dnr.readActiveTabs(api);
+      const entry = activeMap[String(tabId)];
+      if (!entry) return { ok: true, data: { ignored: true } };
+      if (changeInfo.discarded === true) return cleanupTabState(tabId);
+      if (entry.mode === 'standalone') {
+        const nextUrl = changeInfo.url || (tab && tab.url) || '';
+        const previewPrefix = api.runtime.getURL('src/pages/preview.html');
+        if (!nextUrl.startsWith(previewPrefix)) return cleanupTabState(tabId);
+      }
+      return { ok: true, data: { kept: true } };
     }
 
     async function sweepOrphans() {
@@ -194,7 +217,7 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
       return res;
     }
 
-    return Object.freeze({ toggleTabMobileView, queryActiveTabResilient, syncSubframeTouch, handleMessage, handleTabRemoved: cleanupTabState, sweepOrphans });
+    return Object.freeze({ toggleTabMobileView, queryActiveTabResilient, syncSubframeTouch, handleMessage, handleTabRemoved: cleanupTabState, handleTabUpdated, sweepOrphans });
   }
 
   function wireRuntimeListeners() {
@@ -222,6 +245,9 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
       });
     }
     chrome.tabs.onRemoved.addListener((tabId) => { bg.handleTabRemoved(tabId).catch(logErr('onRemoved')); });
+    if (chrome.tabs.onUpdated) {
+      chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => { bg.handleTabUpdated(tabId, changeInfo, tab).catch(logErr('onUpdated')); });
+    }
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       bg.handleMessage(message, sender)
         .then((res) => sendResponse(res))

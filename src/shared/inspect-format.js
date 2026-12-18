@@ -5,6 +5,7 @@
   const MV = (root.__MV__ = root.__MV__ || {});
 
   const SENSITIVE_PARAM_RE = /(token|key|secret|pass|auth|code|session|jwt)/i;
+  const SENSITIVE_FIELD_RE = /(pass|token|secret|key|auth|csrf|session|jwt|otp|pin)/i;
   const INTERACTIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary']);
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem']);
 
@@ -104,24 +105,25 @@
   }
 
   function formatInspectPayload(info) {
-    const safeUrl = sanitizeInspectUrl(info.url);
-    const dev = info.deviceName || 'Mobile';
-    const vw = Math.round(Number(info.viewportW) || 0);
-    const vh = Math.round(Number(info.viewportH) || 0);
-    const target = buildTargetLabel(info);
-    const attrsStr = formatAttrs(info.attrs);
-    const textStr = compactText(info.text, 80);
-    const boxStr = formatBoxLine(info.rect || {}, info.styles);
-    const typeStr = formatTypeLine(info.styles);
-    const htmlStr = compactText(info.html, 180);
-    const flags = detectMobileFlags(info);
+    const src = info && typeof info === 'object' ? info : {};
+    const safeUrl = sanitizeInspectUrl(src.url);
+    const dev = src.deviceName || 'Mobile';
+    const vw = Math.round(Number(src.viewportW) || 0);
+    const vh = Math.round(Number(src.viewportH) || 0);
+    const target = buildTargetLabel(src);
+    const attrsStr = formatAttrs(src.attrs);
+    const textStr = compactText(src.text, 80);
+    const boxStr = formatBoxLine(src.rect || {}, src.styles);
+    const typeStr = formatTypeLine(src.styles);
+    const htmlStr = compactText(src.html, 180);
+    const flags = detectMobileFlags(src);
 
     const lines = [
       '[Mobile View Inspect]',
       `URL    : ${safeUrl} (${dev} \u00b7 ${vw}\u00d7${vh})`,
       `Target : ${target}`
     ];
-    if (info.path) lines.push(`Path   : ${info.path}`);
+    if (src.path) lines.push(`Path   : ${src.path}`);
     if (attrsStr) lines.push(`Attrs  : ${attrsStr}`);
     if (textStr) lines.push(`Text   : "${textStr}"`);
     lines.push(`Box    : ${boxStr}`);
@@ -131,11 +133,29 @@
     return lines.join('\n');
   }
 
+  function isSensitiveField(type, name, id) {
+    if (String(type || '').toLowerCase() === 'password') return true;
+    return SENSITIVE_FIELD_RE.test(String(name || '')) || SENSITIVE_FIELD_RE.test(String(id || ''));
+  }
+
+  function rgbToHex(rgb) {
+    const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(rgb || '');
+    if (!m) return rgb || '';
+    if (m[4] !== undefined) {
+      const alpha = Number(m[4]);
+      if (alpha === 0) return 'transparent';
+      if (alpha < 1) return rgb;
+    }
+    return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+  }
+
   const api = Object.freeze({
     sanitizeInspectUrl,
     buildTargetLabel,
     detectMobileFlags,
-    formatInspectPayload
+    formatInspectPayload,
+    isSensitiveField,
+    rgbToHex
   });
 
   MV.inspectFormat = api;

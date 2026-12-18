@@ -29,6 +29,11 @@
     return el;
   }
 
+  function isSensitiveEl(el) {
+    if (!el || !el.getAttribute || !fmt) return false;
+    return fmt.isSensitiveField(el.getAttribute('type'), el.getAttribute('name'), el.id);
+  }
+
   function buildElementPath(el) {
     const parts = [];
     let cur = el;
@@ -47,13 +52,17 @@
   function extractKeyAttrs(el) {
     const out = {};
     if (!el || !el.attributes) return out;
+    const sensitiveVal = isSensitiveEl(el);
     let count = 0;
     for (const attr of Array.from(el.attributes)) {
       if (count >= 6) break;
       const n = attr.name;
       if (n === 'id' || n === 'class' || n === 'style') continue;
       if (ATTR_ALLOW_EXACT.has(n) || ATTR_ALLOW_PREFIX.some((p) => n.startsWith(p)) || n.startsWith('@') || n.startsWith(':')) {
-        out[n] = attr.value;
+        let val = attr.value;
+        if (n === 'value' && sensitiveVal) val = '[REDACTED]';
+        else if (n === 'href' && /^https?:\/\//i.test(val) && fmt) val = fmt.sanitizeInspectUrl(val);
+        out[n] = val;
         count += 1;
       }
     }
@@ -63,32 +72,33 @@
   function buildOpeningHtml(el) {
     try {
       const clone = el.cloneNode(false);
-      const raw = clone.outerHTML || '';
-      return raw.replace(/></g, '>...<');
+      if (isSensitiveEl(el) && clone.hasAttribute && clone.hasAttribute('value')) {
+        clone.setAttribute('value', '[REDACTED]');
+      }
+      if (clone.hasAttribute && clone.hasAttribute('href') && /^https?:\/\//i.test(clone.getAttribute('href') || '') && fmt) {
+        clone.setAttribute('href', fmt.sanitizeInspectUrl(clone.getAttribute('href')));
+      }
+      return (clone.outerHTML || '').replace(/></g, '>...<');
     } catch (_) {
       return `<${String(el.tagName || 'el').toLowerCase()}>`;
     }
   }
 
-  function rgbToHex(rgb) {
-    const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(rgb || '');
-    if (!m) return rgb || '';
-    if (m[4] !== undefined && Number(m[4]) === 0) return 'transparent';
-    const hex = [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
-    return `#${hex}`;
-  }
-
   async function tryCopyInFrame(win, doc, text) {
     try {
-      const ta = doc.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
-      (doc.body || doc.documentElement).appendChild(ta);
-      ta.select();
-      const ok = doc.execCommand && doc.execCommand('copy');
-      ta.remove();
-      if (ok) return true;
+      const host = doc.body || doc.documentElement;
+      if (host) {
+        const ta = doc.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+        host.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        const ok = doc.execCommand && doc.execCommand('copy');
+        ta.remove();
+        if (ok) return true;
+      }
     } catch (_) {}
     try {
       if (win.navigator && win.navigator.clipboard && typeof win.navigator.clipboard.writeText === 'function') {
@@ -111,17 +121,19 @@
     let tipEl = null;
 
     function ensureOverlay() {
-      if (!boxEl) {
+      const mount = doc.documentElement || doc.body;
+      if (!mount) return;
+      if (!boxEl || !boxEl.isConnected) {
         boxEl = doc.createElement('div');
         boxEl.id = BOX_ID;
         boxEl.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;box-sizing:border-box;background:rgba(56,189,248,0.16);border:2px solid #38BDF8;border-radius:4px;display:none;';
-        doc.documentElement.appendChild(boxEl);
+        mount.appendChild(boxEl);
       }
-      if (!tipEl) {
+      if (!tipEl || !tipEl.isConnected) {
         tipEl = doc.createElement('div');
         tipEl.id = TIP_ID;
-        tipEl.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:#181B24;color:#F5F5F7;font:600 12px/1.3 ui-monospace,Menlo,monospace;padding:4px 8px;border-radius:6px;white-space:nowrap;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis;display:none;';
-        doc.documentElement.appendChild(tipEl);
+        tipEl.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:#181B24;color:#F5F5F7;font:600 12px/1.3 ui-monospace,Menlo,monospace;padding:4px 8px;border-radius:6px;white-space:nowrap;max-width:calc(100vw - 12px);overflow:hidden;text-overflow:ellipsis;display:none;';
+        mount.appendChild(tipEl);
       }
     }
 
@@ -139,6 +151,7 @@
         return;
       }
       ensureOverlay();
+      if (!boxEl || !tipEl) return;
       const r = el.getBoundingClientRect();
       boxEl.style.display = 'block';
       boxEl.style.left = `${Math.round(r.left)}px`;
@@ -146,25 +159,28 @@
       boxEl.style.width = `${Math.max(2, Math.round(r.width))}px`;
       boxEl.style.height = `${Math.max(2, Math.round(r.height))}px`;
 
-      const label = fmt.buildTargetLabel({
-        tag: el.tagName,
-        id: el.id,
-        classes: el.classList ? Array.from(el.classList) : []
-      });
+      const label = fmt.buildTargetLabel({ tag: el.tagName, id: el.id, classes: el.classList ? Array.from(el.classList) : [] });
       tipEl.textContent = `${label} \u00b7 ${Math.round(r.width)}\u00d7${Math.round(r.height)}`;
       tipEl.style.display = 'block';
 
-      const tipH = 26;
+      const tipH = tipEl.offsetHeight || 26;
+      const tipW = Math.min(win.innerWidth - 12, tipEl.offsetWidth || 180);
       const topPos = r.top > tipH + 8 ? r.top - tipH - 4 : Math.min(win.innerHeight - tipH - 6, r.bottom + 4);
-      const leftPos = Math.max(6, Math.min(win.innerWidth - 220, r.left));
+      const leftPos = Math.max(6, Math.min(win.innerWidth - tipW - 6, r.left));
       tipEl.style.top = `${Math.max(4, Math.round(topPos))}px`;
       tipEl.style.left = `${Math.round(leftPos)}px`;
+    }
+
+    function setEnabled(next, nextMeta) {
+      enabled = Boolean(next);
+      if (nextMeta) meta = { ...meta, ...nextMeta };
+      if (!enabled) teardownOverlay();
+      else ensureOverlay();
     }
 
     async function captureElement(el, keepOpen) {
       const r = el.getBoundingClientRect();
       const cs = win.getComputedStyle(el);
-      const classes = el.classList ? Array.from(el.classList) : [];
       const info = {
         url: win.location.href,
         deviceName: meta.deviceName || 'Mobile',
@@ -173,49 +189,28 @@
         tag: el.tagName.toLowerCase(),
         id: el.id || '',
         role: el.getAttribute ? (el.getAttribute('role') || '') : '',
-        classes,
+        classes: el.classList ? Array.from(el.classList) : [],
         path: buildElementPath(el),
         attrs: extractKeyAttrs(el),
-        text: (el.innerText || el.textContent || '').slice(0, 120),
+        text: isSensitiveEl(el) ? '' : (el.innerText || el.textContent || '').slice(0, 120),
         rect: { left: r.left, top: r.top, right: r.right, width: r.width, height: r.height },
         scrollWidth: el.scrollWidth || 0,
         clientWidth: el.clientWidth || 0,
         styles: {
-          padding: cs.padding,
-          margin: cs.margin,
-          borderRadius: cs.borderRadius,
-          display: cs.display,
-          gap: cs.gap,
-          fontSize: cs.fontSize,
-          fontWeight: cs.fontWeight,
-          color: rgbToHex(cs.color),
-          backgroundColor: rgbToHex(cs.backgroundColor)
+          padding: cs.padding, margin: cs.margin, borderRadius: cs.borderRadius,
+          display: cs.display, gap: cs.gap, fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+          color: fmt.rgbToHex(cs.color), backgroundColor: fmt.rgbToHex(cs.backgroundColor)
         },
         html: buildOpeningHtml(el)
       };
       const text = fmt.formatInspectPayload(info);
       const label = `${fmt.buildTargetLabel(info)} \u00b7 ${Math.round(r.width)}\u00d7${Math.round(r.height)}`;
       const copied = await tryCopyInFrame(win, doc, text);
+      if (!keepOpen) setEnabled(false);
       if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({
-          action: ACTION_CAPTURED,
-          text,
-          label,
-          copied,
-          keepOpen: Boolean(keepOpen)
-        }).catch(() => {});
+        chrome.runtime.sendMessage({ action: ACTION_CAPTURED, text, label, copied, keepOpen: Boolean(keepOpen) }).catch(() => {});
       }
       return { text, label, copied };
-    }
-
-    function setEnabled(next, nextMeta) {
-      enabled = Boolean(next);
-      if (nextMeta) meta = { ...meta, ...nextMeta };
-      if (!enabled) {
-        teardownOverlay();
-      } else {
-        ensureOverlay();
-      }
     }
 
     win.addEventListener('mousemove', (e) => {
@@ -235,14 +230,13 @@
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
-    win.addEventListener('pointerdown', blockEvent, { capture: true });
-    win.addEventListener('mousedown', blockEvent, { capture: true });
+    for (const evName of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) {
+      win.addEventListener(evName, blockEvent, { capture: true });
+    }
     win.addEventListener('click', (e) => {
       if (!enabled) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      const target = currentEl || liftSvgChild(doc.elementFromPoint(e.clientX, e.clientY));
+      blockEvent(e);
+      const target = (currentEl && currentEl.isConnected ? currentEl : null) || liftSvgChild(doc.elementFromPoint(e.clientX, e.clientY));
       if (target) captureElement(target, e.shiftKey);
     }, { capture: true });
     win.addEventListener('keydown', (e) => {
@@ -256,7 +250,7 @@
         }
         return;
       }
-      if (e.key === 'ArrowUp' && currentEl && currentEl.parentElement && currentEl.parentElement.tagName !== 'HTML') {
+      if (e.key === 'ArrowUp' && currentEl && currentEl.isConnected && currentEl.parentElement && currentEl.parentElement.tagName.toLowerCase() !== 'html') {
         e.preventDefault();
         e.stopPropagation();
         childStack.push(currentEl);
@@ -271,17 +265,11 @@
         renderHighlight(currentEl);
       }
     }, { capture: true });
-    win.addEventListener('scroll', () => {
-      if (enabled && currentEl) renderHighlight(currentEl);
-    }, { capture: true, passive: true });
+    win.addEventListener('scroll', () => { if (enabled && currentEl) renderHighlight(currentEl); }, { capture: true, passive: true });
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (!msg || msg.action !== ACTION_STATE) return false;
-        setEnabled(msg.enabled, {
-          deviceName: msg.deviceName,
-          screenW: msg.screenW,
-          screenH: msg.screenH
-        });
+        setEnabled(msg.enabled, { deviceName: msg.deviceName, screenW: msg.screenW, screenH: msg.screenH });
         sendResponse({ ok: true, data: { enabled } });
         return true;
       });
@@ -294,7 +282,7 @@
     MV.inspectPicker = installPicker(window, document);
   }
 
-  const api = Object.freeze({ isEligibleFrame, liftSvgChild, installPicker });
+  const api = Object.freeze({ isEligibleFrame, liftSvgChild, extractKeyAttrs, buildOpeningHtml, installPicker });
   MV.inspectMod = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

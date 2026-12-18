@@ -54,16 +54,21 @@
 
     const hasExt = typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function';
 
+    let tornDown = false;
+    const teardownStandalone = () => {
+      if (tornDown) return;
+      tornDown = true;
+      instance.destroy();
+      if (hasExt) chrome.runtime.sendMessage({ action: constants.ACTIONS.OVERLAY_CLOSED }).catch(() => {});
+    };
+
     const instance = controllerMod.mountStudio({
       shadowRoot,
       targetUrl,
       initialPrefs,
       version: ctx.version || '2.0.0',
       onClose: () => {
-        instance.destroy();
-        if (hasExt) {
-          chrome.runtime.sendMessage({ action: constants.ACTIONS.OVERLAY_CLOSED }).catch(() => {});
-        }
+        teardownStandalone();
         if (window.history.length > 1) {
           window.history.back();
         } else {
@@ -88,6 +93,8 @@
         return true;
       });
     }
+
+    window.addEventListener('pagehide', teardownStandalone);
 
     const modalParam = params.get('modal');
     if (modalParam === 'prefs' || modalParam === 'about') {

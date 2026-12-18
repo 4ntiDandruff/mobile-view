@@ -21,7 +21,7 @@ function isWatchedFile(relPath) {
 }
 
 function sendJson(res, statusCode, payload) {
-  if (res.writableEnded) return;
+  if (res.writableEnded || res.destroyed) return;
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
@@ -35,12 +35,19 @@ function createWatcherServer(options = {}) {
   const rootDir = options.watchDir || WATCH_DIR;
   const attachFsWatch = options.attachFsWatch !== false;
   const waitingClients = [];
+  const clientTimers = new Map();
   const watchers = [];
   let debounceTimer = null;
+
+  function clearClientTimer(clientRes) {
+    const t = clientTimers.get(clientRes);
+    if (t) { clearTimeout(t); clientTimers.delete(clientRes); }
+  }
 
   function notifyReload(file) {
     while (waitingClients.length > 0) {
       const clientRes = waitingClients.shift();
+      clearClientTimer(clientRes);
       try {
         sendJson(clientRes, 200, { reload: true, file });
       } catch (_) {}
@@ -105,18 +112,21 @@ function createWatcherServer(options = {}) {
     if (urlPath === '/wait-reload') {
       if (waitingClients.length >= MAX_WAITING_CLIENTS) {
         const oldest = waitingClients.shift();
-        if (oldest) sendJson(oldest, 200, { reload: false });
+        if (oldest) { clearClientTimer(oldest); sendJson(oldest, 200, { reload: false }); }
       }
       waitingClients.push(res);
       const drop = () => {
+        clearClientTimer(res);
         const idx = waitingClients.indexOf(res);
         if (idx !== -1) waitingClients.splice(idx, 1);
       };
-      res.on('close', drop);
-      req.setTimeout(45000, () => {
+      const waitTimer = setTimeout(() => {
         drop();
         sendJson(res, 200, { reload: false });
-      });
+      }, 45000);
+      clientTimers.set(res, waitTimer);
+      res.on('close', drop);
+      res.on('finish', drop);
       return;
     }
 
@@ -143,8 +153,11 @@ function createWatcherServer(options = {}) {
     }
     while (waitingClients.length > 0) {
       const c = waitingClients.shift();
+      clearClientTimer(c);
       try { c.end(); } catch (_) {}
     }
+    for (const t of clientTimers.values()) clearTimeout(t);
+    clientTimers.clear();
     return new Promise((resolve) => server.close(() => resolve()));
   }
 

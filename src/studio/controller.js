@@ -20,11 +20,12 @@
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return null;
 
     const k = ev.key.toLowerCase();
+    if (k === ',' || k === '<') return 'settings';
+    if (isModalOpen) return null;
     if (k === 'r') return 'rotate';
     if (k === 's') return 'touch';
     if (k === 'i') return 'inspect';
     if (k === 't') return 'theme';
-    if (k === ',' || k === '<') return 'settings';
     return null;
   }
 
@@ -39,8 +40,9 @@
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', '');
-      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;';
       (document.body || document.documentElement).appendChild(ta);
+      ta.focus({ preventScroll: true });
       ta.select();
       const ok = document.execCommand && document.execCommand('copy');
       ta.remove();
@@ -84,6 +86,7 @@
     const toastEl = $('#mv-toast');
     let toastTimer = null;
     let spinTimer = null;
+    let reloadRafId = null;
 
     if (aboutVersionEl) aboutVersionEl.textContent = `Mobile View Studio v${state.version}`;
 
@@ -204,10 +207,12 @@
     $$('.mv-opt-touch').forEach((b) => b.addEventListener('click', () => persistPatch({ touchMode: b.dataset.val === 'true' })));
 
     rotBtn.addEventListener('click', () => persistPatch({ landscape: !state.landscape }));
-    touchBtn.addEventListener('click', () => {
-      if (state.inspectMode) state.inspectMode = false;
-      persistPatch({ touchMode: !state.touchMode });
-    });
+    const toggleTouchFromUi = () => {
+      const nextTouch = state.inspectMode ? true : !state.touchMode;
+      state.inspectMode = false;
+      persistPatch({ touchMode: nextTouch });
+    };
+    touchBtn.addEventListener('click', toggleTouchFromUi);
     inspectBtn.addEventListener('click', () => setInspectMode(!state.inspectMode));
     $('#mv-theme-btn').addEventListener('click', () => persistPatch({ theme: state.theme === 'light' ? 'dark' : 'light' }));
     reloadBtn.addEventListener('click', () => {
@@ -217,14 +222,16 @@
       if (spinTimer) clearTimeout(spinTimer);
       spinTimer = setTimeout(() => reloadBtn.classList.remove('mv-spinning'), 440);
       try {
-        if (iframeEl.contentWindow && iframeEl.contentWindow.location.href === state.currentUrl) {
+        const curHref = iframeEl.contentWindow && iframeEl.contentWindow.location.href;
+        if (curHref && curHref !== 'about:blank') {
           iframeEl.contentWindow.location.reload();
           return;
         }
       } catch (_) {}
       if (state.currentUrl.includes('#')) {
+        if (reloadRafId) cancelAnimationFrame(reloadRafId);
         iframeEl.src = 'about:blank';
-        requestAnimationFrame(() => { iframeEl.src = state.currentUrl; });
+        reloadRafId = requestAnimationFrame(() => { reloadRafId = null; iframeEl.src = state.currentUrl; });
       } else {
         iframeEl.src = state.currentUrl;
       }
@@ -243,7 +250,7 @@
       if (cmd === 'close_inspect') { e.preventDefault(); setInspectMode(false); return; }
       if (cmd === 'close_studio') { e.preventDefault(); if (typeof opts.onClose === 'function') opts.onClose(); return; }
       if (cmd === 'rotate') persistPatch({ landscape: !state.landscape });
-      if (cmd === 'touch') { if (state.inspectMode) state.inspectMode = false; persistPatch({ touchMode: !state.touchMode }); }
+      if (cmd === 'touch') toggleTouchFromUi();
       if (cmd === 'inspect') setInspectMode(!state.inspectMode);
       if (cmd === 'theme') persistPatch({ theme: state.theme === 'light' ? 'dark' : 'light' });
       if (cmd === 'settings') (dialogEl.open ? closeDialog() : openDialog());
@@ -274,6 +281,7 @@
       handleInspectCaptured,
       destroy: () => {
         if (rafId) cancelAnimationFrame(rafId);
+        if (reloadRafId) cancelAnimationFrame(reloadRafId);
         if (spinTimer) clearTimeout(spinTimer);
         if (toastTimer) clearTimeout(toastTimer);
         window.removeEventListener('keydown', onKeyDown);

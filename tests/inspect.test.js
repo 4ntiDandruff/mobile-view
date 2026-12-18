@@ -8,8 +8,11 @@ const {
   sanitizeInspectUrl,
   buildTargetLabel,
   detectMobileFlags,
-  formatInspectPayload
+  formatInspectPayload,
+  isSensitiveField,
+  rgbToHex
 } = require('../src/shared/inspect-format.js');
+const { extractKeyAttrs, buildOpeningHtml } = require('../src/inspect/picker.js');
 const { evaluateShortcutEvent } = require('../src/studio/controller.js');
 
 test('Inspect constants: ACTIONS memuat INSPECT_STATE dan INSPECT_CAPTURED', () => {
@@ -122,4 +125,50 @@ test('Shortcut Inspect (I) dan urutan Esc (modal -> inspect -> studio)', () => {
   assert.equal(evaluateShortcutEvent({ key: 'Escape', target: body }, true, true), 'close_modal');
   assert.equal(evaluateShortcutEvent({ key: 'Escape', target: body }, false, true), 'close_inspect');
   assert.equal(evaluateShortcutEvent({ key: 'Escape', target: body }, false, false), 'close_studio');
+});
+
+test('Audit Regression: formatInspectPayload aman terhadap null/undefined dan modal memblokir shortcut latar', () => {
+  const safeNull = formatInspectPayload(null);
+  assert.ok(safeNull.includes('[Mobile View Inspect]'));
+  assert.ok(safeNull.includes('Target : el'));
+
+  const bodyTarget = { tagName: 'BODY', isContentEditable: false };
+  assert.equal(evaluateShortcutEvent({ key: 'r', target: bodyTarget }, true, false), null);
+  assert.equal(evaluateShortcutEvent({ key: 'i', target: bodyTarget }, true, false), null);
+  assert.equal(evaluateShortcutEvent({ key: ',', target: bodyTarget }, true, false), 'settings');
+  assert.equal(evaluateShortcutEvent({ key: 'Escape', target: bodyTarget }, true, true), 'close_modal');
+});
+
+test('Audit Regression: picker masking nilai sensitif & rgbToHex pertahankan alpha semi-transparan', () => {
+  assert.equal(isSensitiveField('password', 'user', ''), true);
+  assert.equal(isSensitiveField('text', 'csrf_token', ''), true);
+  assert.equal(isSensitiveField('text', 'username', 'user-input'), false);
+
+  assert.equal(rgbToHex('rgb(255, 0, 128)'), '#ff0080');
+  assert.equal(rgbToHex('rgba(0, 0, 0, 0)'), 'transparent');
+  assert.equal(rgbToHex('rgba(15, 23, 42, 0.5)'), 'rgba(15, 23, 42, 0.5)');
+
+  const fakePassEl = {
+    tagName: 'INPUT',
+    id: 'pwd',
+    attributes: [
+      { name: 'type', value: 'password' },
+      { name: 'name', value: 'password' },
+      { name: 'value', value: 'super-secret-123' }
+    ],
+    getAttribute(k) { const f = this.attributes.find((a) => a.name === k); return f ? f.value : null; },
+    cloneNode() {
+      const attrs = new Map(this.attributes.map((a) => [a.name, a.value]));
+      return {
+        hasAttribute: (k) => attrs.has(k),
+        getAttribute: (k) => attrs.get(k),
+        setAttribute: (k, v) => attrs.set(k, v),
+        get outerHTML() { return `<input type="${attrs.get('type')}" value="${attrs.get('value')}">`; }
+      };
+    }
+  };
+  const attrs = extractKeyAttrs(fakePassEl);
+  assert.equal(attrs.value, '[REDACTED]');
+  assert.ok(!buildOpeningHtml(fakePassEl).includes('super-secret-123'));
+  assert.ok(buildOpeningHtml(fakePassEl).includes('[REDACTED]'));
 });

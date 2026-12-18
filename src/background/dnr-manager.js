@@ -40,8 +40,20 @@
     };
   }
 
+  const sessionQueues = new WeakMap();
+  let fallbackSessionQueue = Promise.resolve();
+
   function resolveApi(deps) {
     return deps || (typeof chrome !== 'undefined' ? chrome : null);
+  }
+
+  function enqueueSessionOp(api, task) {
+    const prev = api ? (sessionQueues.get(api) || Promise.resolve()) : fallbackSessionQueue;
+    const run = prev.catch(() => {}).then(task);
+    const tail = run.catch(() => {});
+    if (api) sessionQueues.set(api, tail);
+    else fallbackSessionQueue = tail;
+    return run;
   }
 
   async function readActiveTabs(api) {
@@ -74,103 +86,82 @@
    * @param {'overlay' | 'standalone'} mode
    * @param {object} [deps]
    */
-  async function enableTabDnr(tabId, mode, deps) {
+  function enableTabDnr(tabId, mode, deps) {
     const api = resolveApi(deps);
     const rule = buildTabRule(tabId);
     if (!rule || !api || !api.declarativeNetRequest) {
-      return { ok: false, code: ERR_DNR, message: 'Invalid tabId or DNR API unavailable' };
+      return Promise.resolve({ ok: false, code: ERR_DNR, message: 'Invalid tabId or DNR API unavailable' });
     }
-    try {
-      await api.declarativeNetRequest.updateSessionRules({
-        removeRuleIds: [rule.id],
-        addRules: [rule]
-      });
-      const map = await readActiveTabs(api);
-      map[String(tabId)] = { ruleId: rule.id, mode: mode || 'overlay', openedAt: Date.now() };
-      await writeActiveTabs(api, map);
-      return { ok: true, data: { ruleId: rule.id, tabId, hasStandalone: hasStandaloneActive(map) } };
-    } catch (err) {
-      return {
-        ok: false,
-        code: ERR_DNR,
-        message: err && err.message ? err.message : 'Failed to update DNR session rules'
-      };
-    }
+    return enqueueSessionOp(api, async () => {
+      try {
+        await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [rule.id], addRules: [rule] });
+        const map = await readActiveTabs(api);
+        map[String(tabId)] = { ruleId: rule.id, mode: mode || 'overlay', openedAt: Date.now() };
+        await writeActiveTabs(api, map);
+        return { ok: true, data: { ruleId: rule.id, tabId, hasStandalone: hasStandaloneActive(map) } };
+      } catch (err) {
+        return { ok: false, code: ERR_DNR, message: err && err.message ? err.message : 'Failed to update DNR session rules' };
+      }
+    });
   }
 
   /**
    * @param {number} tabId
    * @param {object} [deps]
    */
-  async function disableTabDnr(tabId, deps) {
+  function disableTabDnr(tabId, deps) {
     const api = resolveApi(deps);
     const ruleId = ruleIdForTab(tabId);
     if (!ruleId || !api || !api.declarativeNetRequest) {
-      return { ok: false, code: ERR_DNR, message: 'Invalid tabId or DNR API unavailable' };
+      return Promise.resolve({ ok: false, code: ERR_DNR, message: 'Invalid tabId or DNR API unavailable' });
     }
-    try {
-      await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] });
-      const map = await readActiveTabs(api);
-      delete map[String(tabId)];
-      await writeActiveTabs(api, map);
-      return { ok: true, data: { ruleId, tabId, hasStandalone: hasStandaloneActive(map) } };
-    } catch (err) {
-      return {
-        ok: false,
-        code: ERR_DNR,
-        message: err && err.message ? err.message : 'Failed to remove DNR session rule'
-      };
-    }
+    return enqueueSessionOp(api, async () => {
+      try {
+        await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] });
+        const map = await readActiveTabs(api);
+        delete map[String(tabId)];
+        await writeActiveTabs(api, map);
+        return { ok: true, data: { ruleId, tabId, hasStandalone: hasStandaloneActive(map) } };
+      } catch (err) {
+        return { ok: false, code: ERR_DNR, message: err && err.message ? err.message : 'Failed to remove DNR session rule' };
+      }
+    });
   }
 
   /**
    * Remove orphaned session rules belonging to tabs that are no longer open.
    * @param {object} [deps]
    */
-  async function sweepOrphanDnrRules(deps) {
+  function sweepOrphanDnrRules(deps) {
     const api = resolveApi(deps);
     if (!api || !api.declarativeNetRequest || !api.tabs) {
-      return { ok: false, code: ERR_DNR, message: 'DNR or tabs API unavailable' };
+      return Promise.resolve({ ok: false, code: ERR_DNR, message: 'DNR or tabs API unavailable' });
     }
-    try {
-      const [rules, openTabs] = await Promise.all([
-        api.declarativeNetRequest.getSessionRules(),
-        api.tabs.query({})
-      ]);
-      const openIds = new Set((openTabs || []).map((t) => t.id));
-      const removeRuleIds = [];
-      const removedTabIds = [];
-      for (const r of rules || []) {
-        const tIds = (r.condition && r.condition.tabIds) || [];
-        const isOrphan = tIds.length > 0 && tIds.every((id) => !openIds.has(id));
-        if (isOrphan) {
-          removeRuleIds.push(r.id);
-          removedTabIds.push(...tIds);
+    return enqueueSessionOp(api, async () => {
+      try {
+        const [rules, openTabs] = await Promise.all([api.declarativeNetRequest.getSessionRules(), api.tabs.query({})]);
+        const openIds = new Set((openTabs || []).map((t) => t.id));
+        const removeRuleIds = [];
+        const removedTabIds = [];
+        for (const r of rules || []) {
+          const tIds = (r.condition && r.condition.tabIds) || [];
+          if (tIds.length > 0 && tIds.every((id) => !openIds.has(id))) {
+            removeRuleIds.push(r.id);
+            removedTabIds.push(...tIds);
+          }
         }
-      }
-      if (removeRuleIds.length > 0) {
-        await api.declarativeNetRequest.updateSessionRules({ removeRuleIds });
-      }
-      const map = await readActiveTabs(api);
-      let changed = false;
-      for (const k of Object.keys(map)) {
-        if (!openIds.has(Number(k))) {
-          delete map[k];
-          changed = true;
+        if (removeRuleIds.length > 0) await api.declarativeNetRequest.updateSessionRules({ removeRuleIds });
+        const map = await readActiveTabs(api);
+        let changed = false;
+        for (const k of Object.keys(map)) {
+          if (!openIds.has(Number(k))) { delete map[k]; changed = true; }
         }
+        if (changed) await writeActiveTabs(api, map);
+        return { ok: true, data: { removedRuleIds: removeRuleIds, removedTabIds, hasStandalone: hasStandaloneActive(map) } };
+      } catch (err) {
+        return { ok: false, code: ERR_DNR, message: err && err.message ? err.message : 'Orphan sweep failed' };
       }
-      if (changed) await writeActiveTabs(api, map);
-      return {
-        ok: true,
-        data: { removedRuleIds: removeRuleIds, removedTabIds, hasStandalone: hasStandaloneActive(map) }
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        code: ERR_DNR,
-        message: err && err.message ? err.message : 'Orphan sweep failed'
-      };
-    }
+    });
   }
 
   const api = Object.freeze({

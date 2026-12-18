@@ -233,3 +233,35 @@ test('Regression Bug-01 & Bug-06: standalone register/unregister dynamic touch s
   assert.equal(second.data.busy, true);
   assert.ok(first);
 });
+
+test('Audit Regression: concurrent disableTabDnr terurut, handleTabUpdated bersihkan standalone, dan INSPECT_CAPTURED tidak silent-ok saat gagal', async () => {
+  const mock = createMockChrome();
+  const realGet = mock.storage.session.get;
+  mock.storage.session.get = async (k) => {
+    await new Promise((r) => setTimeout(r, 15));
+    return realGet(k);
+  };
+  const bg = createBackgroundController(mock);
+
+  await enableTabDnr(81, 'standalone', mock);
+  await enableTabDnr(82, 'standalone', mock);
+  const [r1, r2] = await Promise.all([disableTabDnr(81, mock), disableTabDnr(82, mock)]);
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.data.hasStandalone, false);
+  const remaining = await mock.storage.session.get('mv_active_tabs');
+  assert.deepEqual(remaining.mv_active_tabs, {});
+
+  // Standalone tab navigating away from preview.html cleans DNR & dynamic scripts
+  await bg.handleMessage({ action: ACTIONS.REGISTER_STANDALONE }, { tab: { id: 91 } });
+  const keepRes = await bg.handleTabUpdated(91, { url: `${mock.runtime.getURL('src/pages/preview.html')}?url=https://a.com` }, {});
+  assert.equal(keepRes.data.kept, true);
+  const cleanRes = await bg.handleTabUpdated(91, { url: 'https://example.com/' }, {});
+  assert.equal(cleanRes.ok, true);
+  assert.equal(cleanRes.data.hasStandalone, false);
+
+  // INSPECT_CAPTURED relay failure returns ok: false (no silent swallow)
+  mock.tabs.sendMessage = async () => { throw new Error('Receiving end does not exist'); };
+  const failRelay = await bg.handleMessage({ action: ACTIONS.INSPECT_CAPTURED, text: 'x' }, { tab: { id: 91 } });
+  assert.equal(failRelay.ok, false);
+});

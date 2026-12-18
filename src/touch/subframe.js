@@ -104,6 +104,7 @@
       if (typeof Touch === 'undefined' || typeof TouchEvent === 'undefined') return;
       try {
         const target = targetOverride || ev.target || doc.body;
+        if (!target) return;
         const touch = new Touch({
           identifier: touchId,
           target,
@@ -163,7 +164,9 @@
         rip.className = 'mv-subframe-ripple';
         rip.style.left = `${x}px`;
         rip.style.top = `${y}px`;
-        (doc.body || doc.documentElement).appendChild(rip);
+        const host = doc.body || doc.documentElement;
+        if (!host) return;
+        host.appendChild(rip);
         win.requestAnimationFrame(() => rip.classList.add('mv-expand'));
         win.setTimeout(() => rip.remove(), 320);
       } catch (_) {}
@@ -207,7 +210,7 @@
 
     win.addEventListener('pointerdown', (e) => {
       if (!enabled || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = (e.target && e.target.tagName) || '';
+      const tag = String((e.target && e.target.tagName) || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
       cancelMomentum();
       isDown = true;
@@ -253,6 +256,7 @@
 
     win.addEventListener('pointerup', onPointerRelease, { capture: true });
     win.addEventListener('pointercancel', onPointerRelease, { capture: true });
+    win.addEventListener('blur', () => { isDown = false; hasDragged = false; initialTarget = null; });
 
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
