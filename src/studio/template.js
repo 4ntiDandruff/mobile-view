@@ -35,7 +35,7 @@
           </div>
 
           <div class="mv-group">
-            <div id="mv-dim-hud" class="mv-dim-hud" aria-live="polite">393 x 852 px</div>
+            <div id="mv-dim-hud" class="mv-dim-hud" aria-live="polite"><span id="mv-dim-size">393 × 852</span><span id="mv-dim-scale" class="mv-dim-scale">1:1</span></div>
             <button type="button" id="mv-rot-btn" class="mv-btn" title="Putar Layar (R)">
               ${I.rotate}<span class="mv-label">Putar</span><span class="mv-kbd">R</span>
             </button>

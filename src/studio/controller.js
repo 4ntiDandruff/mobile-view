@@ -56,9 +56,11 @@
     const screenEl = $('#mv-screen-container');
     const scaleEl = $('#mv-scale-wrapper');
     const iframeEl = $('#mv-viewport-iframe');
-    const dimHud = $('#mv-dim-hud');
+    const dimSizeEl = $('#mv-dim-size');
+    const dimScaleEl = $('#mv-dim-scale');
     const rotBtn = $('#mv-rot-btn');
     const touchBtn = $('#mv-touch-btn');
+    const reloadBtn = $('#mv-reload-btn');
     const themeIconWrap = $('#mv-theme-icon');
     const dialogEl = $('#mv-settings-dialog');
     const aboutVersionEl = $('#mv-about-version');
@@ -108,12 +110,15 @@
 
       const scale = devicesMod.calculateFitScale(geo.frameW, geo.frameH, window.innerWidth, window.innerHeight);
       scaleEl.style.transform = `translate(-50%, -50%) scale(${scale})`;
-      dimHud.textContent = `${geo.screenW} x ${geo.screenH} px`;
+      if (dimSizeEl) dimSizeEl.textContent = `${geo.screenW} × ${geo.screenH}`;
+      if (dimScaleEl) dimScaleEl.textContent = scale >= 0.999 ? '1:1' : `${Math.round(scale * 100)}%`;
 
       renderHardwareButtons(state.device, state.landscape);
 
       $$('.mv-dev-chip, .mv-opt-dev').forEach((btn) => {
-        btn.classList.toggle('mv-active', btn.dataset.dev === state.device);
+        const isCur = btn.dataset.dev === state.device;
+        btn.classList.toggle('mv-active', isCur);
+        btn.setAttribute('aria-current', isCur ? 'true' : 'false');
       });
       $$('.mv-opt-theme').forEach((btn) => {
         btn.classList.toggle('mv-active', btn.dataset.val === state.theme);
@@ -126,7 +131,9 @@
       });
 
       rotBtn.classList.toggle('mv-btn-active', state.landscape);
+      rotBtn.setAttribute('aria-pressed', String(state.landscape));
       touchBtn.classList.toggle('mv-btn-active', state.touchMode);
+      touchBtn.setAttribute('aria-pressed', String(state.touchMode));
       if (themeIconWrap && iconsMod) {
         themeIconWrap.innerHTML = state.theme === 'light' ? iconsMod.ICONS.moon : iconsMod.ICONS.sun;
       }
@@ -180,7 +187,13 @@
     $('#mv-theme-btn').addEventListener('click', () => {
       persistPatch({ theme: state.theme === 'light' ? 'dark' : 'light' });
     });
-    $('#mv-reload-btn').addEventListener('click', () => {
+    let spinTimer = null;
+    reloadBtn.addEventListener('click', () => {
+      reloadBtn.classList.remove('mv-spinning');
+      void reloadBtn.offsetWidth;
+      reloadBtn.classList.add('mv-spinning');
+      if (spinTimer) clearTimeout(spinTimer);
+      spinTimer = setTimeout(() => reloadBtn.classList.remove('mv-spinning'), 440);
       try {
         if (iframeEl.contentWindow && iframeEl.contentWindow.location.href === state.currentUrl) {
           iframeEl.contentWindow.location.reload();
@@ -237,6 +250,7 @@
       openModal: (tab) => { if (tab) switchTab(tab); openDialog(); },
       destroy: () => {
         if (rafId) cancelAnimationFrame(rafId);
+        if (spinTimer) clearTimeout(spinTimer);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('resize', onResize);
       }

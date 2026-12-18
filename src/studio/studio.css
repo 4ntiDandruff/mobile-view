@@ -10,6 +10,8 @@
   --mv-hover: #32394D;
   --mv-active-bg: #404A64;
   --mv-active-fg: #F5F5F7;
+  --mv-danger-bg: #462029;
+  --mv-danger-fg: #FFE4E6;
   --mv-chassis: #1C202B;
   --mv-hw-btn: #2A3040;
   --mv-fg: #F5F5F7;
@@ -26,6 +28,8 @@
   --mv-hover: #CDD6E2;
   --mv-active-bg: #181B23;
   --mv-active-fg: #FFFFFF;
+  --mv-danger-bg: #F9D6DC;
+  --mv-danger-fg: #881337;
   --mv-chassis: #242730;
   --mv-hw-btn: #353A47;
   --mv-fg: #111827;
@@ -48,39 +52,41 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Docked Solid Matte Topbar: height 60px (padding 5px + 50px track) */
 #mv-topbar {
   flex-shrink: 0;
   height: 60px;
-  padding: 5px 10px;
+  padding: 5px 12px;
   background-color: var(--mv-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
 }
 #mv-topbar::-webkit-scrollbar { display: none; }
-.mv-group { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.mv-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
+/* Non-interactive wordmark: flat on surface so it never mimics a clickable button */
 .mv-brand {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 44px;
-  padding: 0 10px;
-  border-radius: 9px;
-  background-color: var(--mv-ctrl);
+  padding: 0 8px 0 4px;
   color: var(--mv-fg);
   font-weight: 700;
   font-size: 14px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
+  user-select: none;
 }
+.mv-brand svg, .mv-btn svg, #mv-theme-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* Recessed Track: radius 12px, padding 3px -> inner pill radius 9px (concentric) */
 .mv-track {
@@ -95,10 +101,10 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 9px;
+  padding: 0 11px;
   border-radius: 9px;
   font-family: var(--mv-font-sans);
   font-size: 13px;
@@ -113,14 +119,22 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
 .mv-pill.mv-active { background-color: var(--mv-active-bg); color: var(--mv-active-fg); }
 .mv-btn { background-color: var(--mv-ctrl); color: var(--mv-fg); }
 .mv-btn:hover, .mv-btn:focus-visible { background-color: var(--mv-hover); }
-.mv-btn:active, .mv-pill:active { transform: scale(0.97); }
+.mv-btn:active, .mv-pill:active { transform: scale(0.96); }
 .mv-btn.mv-btn-active { background-color: var(--mv-active-bg); color: var(--mv-active-fg); }
+#mv-close-btn:hover, #mv-close-btn:focus-visible { background-color: var(--mv-danger-bg); color: var(--mv-danger-fg); }
+#mv-close-btn:hover .mv-kbd, #mv-close-btn:focus-visible .mv-kbd { background-color: var(--mv-surface); color: var(--mv-danger-fg); }
+
+#mv-rot-btn svg { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+#mv-rot-btn.mv-btn-active svg { transform: rotate(90deg); }
+@keyframes mv-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+#mv-reload-btn.mv-spinning svg { animation: mv-spin 420ms cubic-bezier(0.16, 1, 0.3, 1); }
 
 .mv-dim-hud {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 9px;
   background-color: var(--mv-track);
   color: var(--mv-fg);
@@ -129,7 +143,10 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  user-select: none;
 }
+.mv-dim-scale { color: var(--mv-fg-muted); font-weight: 500; }
+
 .mv-kbd {
   display: inline-flex;
   align-items: center;
@@ -160,7 +177,7 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   left: 50%;
   transform: translate(-50%, -50%) scale(1);
   transform-origin: center center;
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mv-phone-frame {
   position: relative;
@@ -169,6 +186,7 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1), height 200ms cubic-bezier(0.16, 1, 0.3, 1), border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mv-btn-hw {
   position: absolute;
@@ -176,7 +194,12 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
   background-color: var(--mv-hw-btn);
   pointer-events: none;
 }
-.mv-screen-container { position: relative; overflow: hidden; background-color: #FFFFFF; }
+.mv-screen-container {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--mv-chassis);
+  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1), height 200ms cubic-bezier(0.16, 1, 0.3, 1), border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
 #mv-viewport-iframe { display: block; width: 100%; height: 100%; background-color: #FFFFFF; }
 
 /* Native <dialog> Modal: outer 18px, pad 16px -> inner card/track 12px -> pill 9px */
@@ -189,10 +212,14 @@ dialog.mv-dialog {
   background-color: var(--mv-surface);
   color: var(--mv-fg);
   overflow: auto;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+@starting-style { dialog.mv-dialog[open] { opacity: 0; transform: translateY(8px) scale(0.98); } }
 dialog.mv-dialog::backdrop { background-color: rgba(0, 0, 0, 0.62); }
 .mv-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.mv-dialog-title { font-size: 16px; font-weight: 700; color: var(--mv-fg); }
+.mv-dialog-title { font-size: 16px; font-weight: 700; color: var(--mv-fg); text-wrap: balance; }
 .mv-dialog-sub { font-size: 12px; color: var(--mv-fg-muted); }
 .mv-dialog-tabs { width: 100%; margin-bottom: 14px; }
 .mv-dialog-tabs .mv-pill { flex: 1 1 0; }
@@ -205,12 +232,12 @@ dialog.mv-dialog::backdrop { background-color: rgba(0, 0, 0, 0.62); }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: 12px;
   background-color: var(--mv-ctrl);
 }
 .mv-setting-name { display: block; font-size: 14px; font-weight: 600; color: var(--mv-fg); }
-.mv-setting-desc { display: block; font-size: 12px; color: var(--mv-fg-muted); }
+.mv-setting-desc { display: block; font-size: 12px; color: var(--mv-fg-muted); text-wrap: pretty; }
 .mv-about-card {
   padding: 14px;
   border-radius: 12px;
@@ -219,7 +246,7 @@ dialog.mv-dialog::backdrop { background-color: rgba(0, 0, 0, 0.62); }
   flex-direction: column;
   gap: 10px;
 }
-.mv-about-meta { font-size: 13px; color: var(--mv-fg-muted); display: flex; flex-direction: column; gap: 4px; }
+.mv-about-meta { font-size: 13px; color: var(--mv-fg-muted); display: flex; flex-direction: column; gap: 4px; text-wrap: pretty; }
 .mv-link-btn {
   display: inline-flex;
   align-items: center;
@@ -233,16 +260,18 @@ dialog.mv-dialog::backdrop { background-color: rgba(0, 0, 0, 0.62); }
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
+  transition: background-color 140ms ease;
 }
 .mv-link-btn:hover, .mv-link-btn:focus-visible { background-color: var(--mv-hover); }
 .mv-note-line { font-size: 12px; color: var(--mv-fg-muted); }
 
 /* Responsive non-fullscreen window adaptations */
-@media (max-width: 1200px) { .mv-brand .mv-label { display: none; } }
-@media (max-width: 1080px) {
-  #mv-rot-btn .mv-label, #mv-touch-btn .mv-label, #mv-settings-btn .mv-label, #mv-close-btn .mv-label {
-    display: none;
-  }
+@media (max-width: 1120px) { .mv-brand .mv-label { display: none; } }
+@media (max-width: 1000px) {
+  #mv-rot-btn .mv-label, #mv-touch-btn .mv-label, #mv-settings-btn .mv-label, #mv-close-btn .mv-label { display: none; }
 }
-@media (max-width: 960px) { .mv-kbd { display: none; } }
-@media (max-width: 820px) { #mv-dim-hud { display: none; } }
+@media (max-width: 880px) { .mv-kbd { display: none; } }
+@media (max-width: 740px) { #mv-dim-hud { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms; animation-duration: 0.01ms; }
+}
