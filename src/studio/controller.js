@@ -52,6 +52,7 @@
     const $$ = (sel) => sr.querySelectorAll(sel);
 
     const overlayEl = $('#mv-studio-overlay');
+    const canvasEl = $('#mv-canvas');
     const frameEl = $('#mv-phone-frame');
     const hwEl = $('#mv-hw-buttons');
     const screenEl = $('#mv-screen-container');
@@ -113,6 +114,7 @@
         ? devicesMod.calculateFitScale(geo.frameW, geo.frameH, window.innerWidth, window.innerHeight)
         : 1.0;
       scaleEl.style.transform = `scale(${scale})`;
+      if (canvasEl) canvasEl.classList.toggle('mv-mode-fit', state.scaleMode === 'fit');
       dimHud.textContent = `${geo.screenW} x ${geo.screenH} px`;
 
       renderHardwareButtons(state.device, state.landscape);

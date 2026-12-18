@@ -1,1 +1,9 @@
 _metadata/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.session
+*.session-journal
+*.map
