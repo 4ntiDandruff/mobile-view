@@ -147,23 +147,20 @@ button, dialog, iframe { border-width: 0; border-style: none; outline-width: 0; 
 }
 .mv-btn-active .mv-kbd { background-color: var(--mv-surface); color: var(--mv-fg); }
 
-/* Canvas: padding 18px 16px -> 60 + 36 = 96px vertical, 32px horizontal (exact fitScale) */
+/* Always-fit canvas: mathematical dead-center (0.0px vertical/horizontal asymmetry) */
 #mv-canvas {
+  position: relative;
   flex: 1 1 auto;
-  display: flex;
-  padding: 18px 16px;
-  overflow: auto;
-}
-#mv-canvas.mv-mode-fit {
-  align-items: center;
-  justify-content: center;
+  width: 100%;
   overflow: hidden;
 }
 #mv-scale-wrapper {
-  margin: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(1);
   transform-origin: center center;
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
 }
 .mv-phone-frame {
   position: relative;

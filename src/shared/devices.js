@@ -1,10 +1,11 @@
-// Calibrated 1:1 physical device catalog & geometry helpers
+// Calibrated 1:1 physical device catalog & proportional centered fit-scale helpers
 (function (root) {
   'use strict';
 
   const MV = (root.__MV__ = root.__MV__ || {});
 
   const DEVICE_ORDER = Object.freeze(['iphone15pro', 'galaxys24', 'iphonese', 'ipadmini']);
+  const TOPBAR_HEIGHT = 60;
 
   const DEVICES = Object.freeze({
     iphone15pro: Object.freeze({
@@ -83,7 +84,8 @@
   }
 
   /**
-   * Fit chassis into viewport with 96px vertical (60px topbar + 36px canvas pad) & 32px horizontal clearance.
+   * Proportional always-fit scale with balanced breathing room on all 4 sides
+   * (>=32px top/bottom or ~5% canvas height each side; >=24px left/right).
    * @param {number} frameW
    * @param {number} frameH
    * @param {number} viewportW
@@ -95,8 +97,11 @@
     }
     const safeW = Number.isFinite(viewportW) ? viewportW : 0;
     const safeH = Number.isFinite(viewportH) ? viewportH : 0;
-    const availH = Math.max(80, safeH - 96);
-    const availW = Math.max(80, safeW - 32);
+    const canvasH = Math.max(80, safeH - TOPBAR_HEIGHT);
+    const padY = Math.max(64, Math.round(canvasH * 0.10));
+    const padX = Math.max(48, Math.round(safeW * 0.06));
+    const availH = Math.max(80, canvasH - padY);
+    const availW = Math.max(80, safeW - padX);
     const best = Math.min(availH / frameH, availW / frameW);
     const clamped = Math.min(1.0, Math.max(0.15, best));
     return Number(clamped.toFixed(3));
@@ -129,6 +134,7 @@
   const api = Object.freeze({
     DEVICES,
     DEVICE_ORDER,
+    TOPBAR_HEIGHT,
     getDevice,
     computeViewportGeometry,
     calculateFitScale,

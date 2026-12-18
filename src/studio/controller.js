@@ -1,4 +1,4 @@
-// Shared UI state controller for overlay and standalone studio modes
+// Shared UI state controller for overlay and standalone studio modes (always-fit centered)
 (function (root) {
   'use strict';
 
@@ -41,7 +41,7 @@
 
     const state = {
       ...(storageMod ? storageMod.sanitizeStoredPrefs(opts.initialPrefs) : {
-        theme: 'dark', device: 'iphone15pro', scaleMode: 'fit', landscape: false, touchMode: true
+        theme: 'dark', device: 'iphone15pro', landscape: false, touchMode: true
       }),
       currentUrl: opts.targetUrl || 'https://google.com',
       version: opts.version || '2.0.0'
@@ -51,7 +51,6 @@
     const $$ = (sel) => sr.querySelectorAll(sel);
 
     const overlayEl = $('#mv-studio-overlay');
-    const canvasEl = $('#mv-canvas');
     const frameEl = $('#mv-phone-frame');
     const hwEl = $('#mv-hw-buttons');
     const screenEl = $('#mv-screen-container');
@@ -60,8 +59,6 @@
     const dimHud = $('#mv-dim-hud');
     const rotBtn = $('#mv-rot-btn');
     const touchBtn = $('#mv-touch-btn');
-    const fitBtn = $('#mv-fit-btn');
-    const z100Btn = $('#mv-z100-btn');
     const themeIconWrap = $('#mv-theme-icon');
     const dialogEl = $('#mv-settings-dialog');
     const aboutVersionEl = $('#mv-about-version');
@@ -109,11 +106,8 @@
       screenEl.style.height = `${geo.screenH}px`;
       screenEl.style.borderRadius = `${geo.innerRadius}px`;
 
-      const scale = state.scaleMode === 'fit'
-        ? devicesMod.calculateFitScale(geo.frameW, geo.frameH, window.innerWidth, window.innerHeight)
-        : 1.0;
-      scaleEl.style.transform = `scale(${scale})`;
-      if (canvasEl) canvasEl.classList.toggle('mv-mode-fit', state.scaleMode === 'fit');
+      const scale = devicesMod.calculateFitScale(geo.frameW, geo.frameH, window.innerWidth, window.innerHeight);
+      scaleEl.style.transform = `translate(-50%, -50%) scale(${scale})`;
       dimHud.textContent = `${geo.screenW} x ${geo.screenH} px`;
 
       renderHardwareButtons(state.device, state.landscape);
@@ -124,9 +118,6 @@
       $$('.mv-opt-theme').forEach((btn) => {
         btn.classList.toggle('mv-active', btn.dataset.val === state.theme);
       });
-      $$('.mv-opt-scale').forEach((btn) => {
-        btn.classList.toggle('mv-active', btn.dataset.val === state.scaleMode);
-      });
       $$('.mv-opt-orient').forEach((btn) => {
         btn.classList.toggle('mv-active', (btn.dataset.val === 'landscape') === state.landscape);
       });
@@ -136,8 +127,6 @@
 
       rotBtn.classList.toggle('mv-btn-active', state.landscape);
       touchBtn.classList.toggle('mv-btn-active', state.touchMode);
-      fitBtn.classList.toggle('mv-active', state.scaleMode === 'fit');
-      z100Btn.classList.toggle('mv-active', state.scaleMode === '1.0');
       if (themeIconWrap && iconsMod) {
         themeIconWrap.innerHTML = state.theme === 'light' ? iconsMod.ICONS.moon : iconsMod.ICONS.sun;
       }
@@ -163,7 +152,6 @@
       $('#mv-panel-about').classList.toggle('mv-hidden', isPrefs);
     }
 
-    // Light-dismiss fallback when HTMLDialogElement.closedBy is unsupported
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
       dialogEl.addEventListener('click', (event) => {
         if (event.target !== dialogEl) return;
@@ -180,9 +168,6 @@
     $$('.mv-opt-theme').forEach((btn) => {
       btn.addEventListener('click', () => persistPatch({ theme: btn.dataset.val }));
     });
-    $$('.mv-opt-scale').forEach((btn) => {
-      btn.addEventListener('click', () => persistPatch({ scaleMode: btn.dataset.val }));
-    });
     $$('.mv-opt-orient').forEach((btn) => {
       btn.addEventListener('click', () => persistPatch({ landscape: btn.dataset.val === 'landscape' }));
     });
@@ -192,8 +177,6 @@
 
     rotBtn.addEventListener('click', () => persistPatch({ landscape: !state.landscape }));
     touchBtn.addEventListener('click', () => persistPatch({ touchMode: !state.touchMode }));
-    fitBtn.addEventListener('click', () => persistPatch({ scaleMode: 'fit' }));
-    z100Btn.addEventListener('click', () => persistPatch({ scaleMode: '1.0' }));
     $('#mv-theme-btn').addEventListener('click', () => {
       persistPatch({ theme: state.theme === 'light' ? 'dark' : 'light' });
     });
@@ -237,9 +220,7 @@
     let rafId = null;
     const onResize = () => {
       if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        if (state.scaleMode === 'fit') render();
-      });
+      rafId = requestAnimationFrame(render);
     };
 
     window.addEventListener('keydown', onKeyDown);

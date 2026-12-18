@@ -48,10 +48,6 @@
           </div>
 
           <div class="mv-group">
-            <div class="mv-track" role="group" aria-label="Skala Zoom">
-              <button type="button" id="mv-fit-btn" class="mv-pill">Fit</button>
-              <button type="button" id="mv-z100-btn" class="mv-pill">100%</button>
-            </div>
             <button type="button" id="mv-theme-btn" class="mv-btn" title="Ganti Tema (T)" aria-label="Ganti Tema">
               <span id="mv-theme-icon">${I.sun}</span><span class="mv-kbd">T</span>
             </button>
@@ -102,13 +98,6 @@
             <div class="mv-setting-row">
               <div><span class="mv-setting-name">Perangkat Bawaan</span><span class="mv-setting-desc">Dimensi 1:1 saat dibuka</span></div>
               <div class="mv-track">${buildDeviceChips('mv-opt-dev')}</div>
-            </div>
-            <div class="mv-setting-row">
-              <div><span class="mv-setting-name">Skala Zoom</span><span class="mv-setting-desc">Pas layar atau 100% asli</span></div>
-              <div class="mv-track">
-                <button type="button" class="mv-pill mv-opt-scale" data-val="fit">Fit</button>
-                <button type="button" class="mv-pill mv-opt-scale" data-val="1.0">100%</button>
-              </div>
             </div>
             <div class="mv-setting-row">
               <div><span class="mv-setting-name">Orientasi</span><span class="mv-setting-desc">Posisi sasis perangkat</span></div>

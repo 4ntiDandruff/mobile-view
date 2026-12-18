@@ -42,6 +42,7 @@ test('AC-03: validatePrefPatch ketat menolak key asing dan tipe/enum salah', () 
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.data, { theme: 'light', landscape: true, touchMode: false });
 
+  assert.equal(validatePrefPatch({ scaleMode: '1.0' }).code, ERROR_CODES.INVALID_PREF);
   const foreign = validatePrefPatch({ theme: 'dark', isAdmin: true });
   assert.equal(foreign.ok, false);
   assert.equal(foreign.code, ERROR_CODES.INVALID_PREF);
@@ -71,7 +72,6 @@ test('AC-03: sanitizeStoredPrefs dan migrateLegacyPrefs resilien terhadap nilai 
     schemaVersion: 2,
     theme: 'light',
     device: 'galaxys24',
-    scaleMode: '1.0',
     landscape: true,
     touchMode: false
   });
@@ -101,7 +101,6 @@ test('AC-03: loadPrefs migrasi otomatis v1->v2 dan biarkan key lama read-only', 
   assert.equal(prefs.schemaVersion, 2);
   assert.equal(prefs.theme, 'light');
   assert.equal(prefs.device, 'iphonese');
-  assert.equal(prefs.scaleMode, '1.0');
   assert.equal(prefs.landscape, true);
   assert.equal(prefs.touchMode, false);
   assert.deepEqual(area.store[PREFS_KEY], prefs);

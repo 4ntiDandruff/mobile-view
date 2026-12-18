@@ -75,7 +75,8 @@ test('AC-01: fallback ke iphone15pro bila device key tidak dikenal', () => {
 test('AC-02: calculateFitScale terkalibrasi [0.15, 1.0] tanpa NaN atau Infinity', () => {
   assert.equal(calculateFitScale(405, 864, 1920, 1080), 1);
   const scaled = calculateFitScale(405, 864, 1366, 768);
-  assert.equal(scaled, 0.778);
+  assert.equal(scaled, 0.737);
+  assert.equal(calculateFitScale(405, 864, 1280, 800), 0.771);
   assert.ok(scaled >= 0.15 && scaled <= 1.0);
 
   assert.equal(calculateFitScale(405, 864, 80, 90), 0.15);

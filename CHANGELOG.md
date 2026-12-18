@@ -15,6 +15,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) berbas
 - Gerbang kualitas otomatis `./scripts/check.sh` (cek sintaks JS, validasi MV3 `AC-06`, plafon `<300` baris, kemurnian CSS `AC-10`, `30` unit, regresi & adversarial Break-It tests via `node --test`, dan pemindaian OPSEC portabel).
 
 ### Changed
+- Menghapus tombol skala `100%` dan mengunci mode **always-fit proporsional** berbasis pemusatan matematis (`top: 50%; left: 50%; translate(-50%, -50%) scale(...)`) dengan ruang napas simetris `>=32px` atas/bawah agar sasis perangkat (termasuk iPhone 15 Pro) selalu persis di tengah layar tanpa mentok bawah.
 - Antarmuka dibangun ulang total ke sistem desain **100% Borderless Solid Matte** (Dark OLED `#000000`/`#181B24` & Light `#E2E7EE`/`#FFFFFF`) dengan kontras matematis `>=1.17:1` permukaan dan `>=5.47:1` teks, target sentuh `>=44x44px`, modal `<dialog closedby="any">`, ikon solid SVG 24x24, dan tipografi 100% offline.
 - `dev-watcher.js` diperketat memantau `manifest.json` non-rekursif dan `src/` rekursif (`<10` inotify watches), menolak metode non-GET (`405`) dan path asing (`404`); client polling hanya aktif pada build unpacked dev (`!manifest.update_url`).
 

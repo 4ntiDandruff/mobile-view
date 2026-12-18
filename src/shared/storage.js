@@ -7,9 +7,8 @@
   const devicesMod = MV.devices || (typeof require === 'function' ? require('./devices.js') : null);
 
   const VALID_THEMES = new Set(['dark', 'light']);
-  const VALID_SCALES = new Set(['fit', '1.0']);
   const VALID_DEVICES = new Set(devicesMod ? devicesMod.DEVICE_ORDER : ['iphone15pro', 'galaxys24', 'iphonese', 'ipadmini']);
-  const ALLOWED_PATCH_KEYS = new Set(['theme', 'device', 'scaleMode', 'landscape', 'touchMode']);
+  const ALLOWED_PATCH_KEYS = new Set(['theme', 'device', 'landscape', 'touchMode']);
   const writeQueues = new WeakMap();
   let fallbackQueue = Promise.resolve();
 
@@ -17,7 +16,6 @@
     schemaVersion: 2,
     theme: 'dark',
     device: 'iphone15pro',
-    scaleMode: 'fit',
     landscape: false,
     touchMode: true
   });
@@ -50,7 +48,6 @@
       const val = patch[key];
       if (key === 'theme' && !VALID_THEMES.has(val)) return errPref('Invalid theme value');
       if (key === 'device' && !VALID_DEVICES.has(val)) return errPref('Invalid device key');
-      if (key === 'scaleMode' && !VALID_SCALES.has(val)) return errPref('Invalid scaleMode value');
       if ((key === 'landscape' || key === 'touchMode') && typeof val !== 'boolean') {
         return errPref(`${key} must be boolean`);
       }
@@ -60,7 +57,7 @@
   }
 
   /**
-   * Resilient sanitizer for persisted data: corrupt fields fallback safely per field.
+   * Resilient sanitizer for persisted data: corrupt/retired fields fallback safely per field.
    * @param {unknown} raw
    */
   function sanitizeStoredPrefs(raw) {
@@ -69,7 +66,6 @@
       schemaVersion: 2,
       theme: VALID_THEMES.has(src.theme) ? src.theme : DEFAULT_PREFS.theme,
       device: VALID_DEVICES.has(src.device) ? src.device : DEFAULT_PREFS.device,
-      scaleMode: VALID_SCALES.has(src.scaleMode) ? src.scaleMode : DEFAULT_PREFS.scaleMode,
       landscape: typeof src.landscape === 'boolean' ? src.landscape : DEFAULT_PREFS.landscape,
       touchMode: typeof src.touchMode === 'boolean' ? src.touchMode : DEFAULT_PREFS.touchMode
     };
@@ -91,7 +87,6 @@
     return sanitizeStoredPrefs({
       theme: src.mv_theme,
       device: src.mv_device,
-      scaleMode: src.mv_scale_mode,
       landscape: parseLegacyBool(src.mv_landscape, DEFAULT_PREFS.landscape),
       touchMode: parseLegacyBool(src.mv_touch_mode, DEFAULT_PREFS.touchMode)
     });
