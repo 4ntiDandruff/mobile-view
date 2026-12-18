@@ -25,7 +25,7 @@
     const frameName = constants.VIEWPORT_FRAME_NAME;
     const tpl = document.createElement('template');
     tpl.innerHTML = `
-      <div id="mv-studio-overlay" class="mv-theme-dark">
+      <div id="mv-studio-overlay" class="mv-theme-dark" tabindex="-1">
         <header id="mv-topbar" aria-label="Kontrol Mobile View Studio">
           <div class="mv-group">
             <div class="mv-brand">${I.phone}<span class="mv-label">Mobile View</span></div>

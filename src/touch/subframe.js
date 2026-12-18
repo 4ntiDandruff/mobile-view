@@ -12,6 +12,7 @@
   const DRAG_THRESHOLD = 4;
   const FRICTION = 0.92;
   const MIN_VELOCITY = 0.25;
+  const CLICK_SUPPRESS_MS = 350;
 
   const CURSOR_IDLE = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">' +
@@ -51,6 +52,7 @@
     let enabled = false;
     let isDown = false;
     let hasDragged = false;
+    let suppressClickUntil = 0;
     let startX = 0, startY = 0, lastX = 0, lastY = 0, lastTime = 0;
     let velX = 0, velY = 0;
     let momentumId = null;
@@ -89,6 +91,7 @@
       if (!enabled) {
         isDown = false;
         hasDragged = false;
+        suppressClickUntil = 0;
         cancelMomentum();
       }
       applyStyle(enabled);
@@ -117,19 +120,14 @@
         });
         const list = type === 'touchend' ? [] : [touch];
         target.dispatchEvent(new TouchEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-          view: win,
-          touches: list,
-          targetTouches: list,
-          changedTouches: [touch]
+          bubbles: true, cancelable: true, composed: true, view: win,
+          touches: list, targetTouches: list, changedTouches: [touch]
         }));
       } catch (_) {}
     }
 
     function isScrollable(el, isY) {
-      if (!el || el === doc || el === win) return false;
+      if (!el || el.nodeType !== 1) return false;
       try {
         const ov = isY ? win.getComputedStyle(el).overflowY : win.getComputedStyle(el).overflowX;
         if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') {
@@ -140,11 +138,11 @@
     }
 
     function resolveScrollTarget(el, dx, dy) {
-      let cur = el;
+      let cur = el && el.nodeType === 1 ? el : (el && el.parentElement) || null;
       const preferY = Math.abs(dy) >= Math.abs(dx);
       while (cur && cur !== doc.body && cur !== doc.documentElement) {
         if (isScrollable(cur, preferY)) return cur;
-        cur = cur.parentElement;
+        cur = cur.parentElement || (cur.getRootNode && cur.getRootNode().host) || null;
       }
       return win;
     }
@@ -171,6 +169,42 @@
       } catch (_) {}
     }
 
+    // Time-bounded click suppression prevents stale { once: true } listener from eating later taps
+    win.addEventListener('click', (ev) => {
+      if (suppressClickUntil > 0 && performance.now() <= suppressClickUntil) {
+        suppressClickUntil = 0;
+        ev.stopPropagation();
+        ev.preventDefault();
+      } else {
+        suppressClickUntil = 0;
+      }
+    }, { capture: true });
+
+    const onPointerRelease = (e) => {
+      if (!enabled || !isDown) return;
+      isDown = false;
+      dispatchTouch('touchend', e, initialTarget || e.target);
+      initialTarget = null;
+      if (!hasDragged) return;
+
+      suppressClickUntil = performance.now() + CLICK_SUPPRESS_MS;
+      const target = scrollTarget;
+      let vx = velX * 16;
+      let vy = velY * 16;
+      const step = () => {
+        const next = decayVelocity(vx, vy);
+        if (!next.active) { cancelMomentum(); return; }
+        scrollByDelta(target, vx, vy);
+        vx = next.vx;
+        vy = next.vy;
+        momentumId = win.requestAnimationFrame(step);
+      };
+      if (Math.abs(vx) > 1.2 || Math.abs(vy) > 1.2) {
+        cancelMomentum();
+        momentumId = win.requestAnimationFrame(step);
+      }
+    };
+
     win.addEventListener('pointerdown', (e) => {
       if (!enabled || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) || '';
@@ -178,6 +212,7 @@
       cancelMomentum();
       isDown = true;
       hasDragged = false;
+      suppressClickUntil = 0;
       touchId += 1;
       initialTarget = e.target;
       startX = lastX = e.clientX;
@@ -192,6 +227,10 @@
 
     win.addEventListener('pointermove', (e) => {
       if (!enabled || !isDown) return;
+      if (typeof e.buttons === 'number' && e.buttons === 0) {
+        onPointerRelease(e);
+        return;
+      }
       dispatchTouch('touchmove', e, initialTarget || e.target);
       const dxTotal = e.clientX - startX;
       const dyTotal = e.clientY - startY;
@@ -211,35 +250,6 @@
       lastTime = now;
       scrollByDelta(scrollTarget, stepDx, stepDy);
     }, { capture: true, passive: true });
-
-    const onPointerRelease = (e) => {
-      if (!enabled || !isDown) return;
-      isDown = false;
-      dispatchTouch('touchend', e, initialTarget || e.target);
-      initialTarget = null;
-      if (!hasDragged) return;
-
-      win.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        ev.preventDefault();
-      }, { capture: true, once: true });
-
-      const target = scrollTarget;
-      let vx = velX * 16;
-      let vy = velY * 16;
-      const step = () => {
-        const next = decayVelocity(vx, vy);
-        if (!next.active) { cancelMomentum(); return; }
-        scrollByDelta(target, vx, vy);
-        vx = next.vx;
-        vy = next.vy;
-        momentumId = win.requestAnimationFrame(step);
-      };
-      if (Math.abs(vx) > 1.2 || Math.abs(vy) > 1.2) {
-        cancelMomentum();
-        momentumId = win.requestAnimationFrame(step);
-      }
-    };
 
     win.addEventListener('pointerup', onPointerRelease, { capture: true });
     win.addEventListener('pointercancel', onPointerRelease, { capture: true });
@@ -261,16 +271,9 @@
   }
 
   const api = Object.freeze({
-    DRAG_THRESHOLD,
-    FRICTION,
-    isEligibleViewportFrame,
-    exceedsDragThreshold,
-    decayVelocity,
-    installSubframeEngine
+    DRAG_THRESHOLD, FRICTION, isEligibleViewportFrame, exceedsDragThreshold, decayVelocity, installSubframeEngine
   });
 
   MV.touchSubframe = api;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = api;
-  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

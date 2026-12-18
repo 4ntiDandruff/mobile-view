@@ -13,19 +13,23 @@
   let activeInstance = null;
   let savedOverflowHtml = '';
   let savedOverflowBody = '';
+  let previouslyFocused = null;
   let cachedSheet = null;
+  let cachedCssText = null;
 
   function applyShadowCss(shadowRoot, cssText) {
+    const nextText = typeof cssText === 'string' ? cssText : '';
     if (typeof CSSStyleSheet !== 'undefined' && 'adoptedStyleSheets' in shadowRoot) {
-      if (!cachedSheet) {
-        cachedSheet = new CSSStyleSheet();
-        cachedSheet.replaceSync(cssText || '');
+      if (!cachedSheet) cachedSheet = new CSSStyleSheet();
+      if (cachedCssText !== nextText) {
+        cachedSheet.replaceSync(nextText);
+        cachedCssText = nextText;
       }
       shadowRoot.adoptedStyleSheets = [cachedSheet];
       return;
     }
     const styleEl = document.createElement('style');
-    styleEl.textContent = cssText || '';
+    styleEl.textContent = nextText;
     shadowRoot.appendChild(styleEl);
   }
 
@@ -39,12 +43,22 @@
     document.documentElement.style.overflow = savedOverflowHtml;
     if (document.body) document.body.style.overflow = savedOverflowBody;
 
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function' && previouslyFocused.isConnected) {
+      try { previouslyFocused.focus({ preventScroll: true }); } catch (_) {}
+    }
+    previouslyFocused = null;
+
     if (notifyWorker && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({ action: constants.ACTIONS.OVERLAY_CLOSED }).catch(() => {});
     }
   }
 
   function mountOverlay(payload) {
+    previouslyFocused = document.activeElement;
+    if (previouslyFocused && typeof previouslyFocused.blur === 'function') {
+      try { previouslyFocused.blur(); } catch (_) {}
+    }
+
     savedOverflowHtml = document.documentElement.style.overflow;
     savedOverflowBody = document.body ? document.body.style.overflow : '';
     document.documentElement.style.overflow = 'hidden';

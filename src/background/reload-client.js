@@ -16,6 +16,7 @@
   }
 
   /**
+   * Single-flight long-poll loop: prevents timer multiplication on tab activation.
    * @param {object} [apiOverride]
    */
   function startDevWatcherClient(apiOverride) {
@@ -26,9 +27,23 @@
     let isPolling = false;
     let isReloading = false;
     let retryDelay = 3000;
+    let retryTimer = null;
+
+    function scheduleNext(delayMs) {
+      if (isReloading) return;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        poll();
+      }, delayMs);
+    }
 
     function poll() {
       if (isPolling || isReloading || typeof fetch !== 'function') return;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       isPolling = true;
 
       fetch(WATCHER_URL)
@@ -44,7 +59,7 @@
             if (api.tabs && typeof api.tabs.query === 'function') {
               api.tabs.query({ active: true, currentWindow: true }, (tabs) => {
                 if (tabs && tabs[0] && tabs[0].id) {
-                  try { api.tabs.reload(tabs[0].id); } catch (_) {}
+                  Promise.resolve(api.tabs.reload(tabs[0].id)).catch(() => {});
                 }
                 api.runtime.reload();
               });
@@ -53,20 +68,20 @@
             }
             return;
           }
-          setTimeout(poll, 150);
+          scheduleNext(150);
         })
         .catch(() => {
           isPolling = false;
           const wait = retryDelay;
           retryDelay = Math.min(30000, Math.round(retryDelay * 1.5));
-          setTimeout(poll, wait);
+          scheduleNext(wait);
         });
     }
 
     poll();
     if (api.tabs && api.tabs.onActivated) {
       api.tabs.onActivated.addListener(() => {
-        if (!isPolling && !isReloading) poll();
+        if (!isPolling && !isReloading && retryTimer === null) poll();
       });
     }
     return true;

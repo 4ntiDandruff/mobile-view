@@ -15,13 +15,12 @@
    */
   function evaluateShortcutEvent(ev, isModalOpen) {
     if (!ev || typeof ev.key !== 'string') return null;
-    const target = ev.target || {};
-    const tag = String(target.tagName || '').toUpperCase();
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return null;
-
     if (ev.key === 'Escape') {
       return isModalOpen ? 'close_modal' : 'close_studio';
     }
+    const target = ev.target || {};
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return null;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return null;
 
     const k = ev.key.toLowerCase();
@@ -199,7 +198,18 @@
       persistPatch({ theme: state.theme === 'light' ? 'dark' : 'light' });
     });
     $('#mv-reload-btn').addEventListener('click', () => {
-      iframeEl.src = state.currentUrl;
+      try {
+        if (iframeEl.contentWindow && iframeEl.contentWindow.location.href === state.currentUrl) {
+          iframeEl.contentWindow.location.reload();
+          return;
+        }
+      } catch (_) {}
+      if (state.currentUrl.includes('#')) {
+        iframeEl.src = 'about:blank';
+        requestAnimationFrame(() => { iframeEl.src = state.currentUrl; });
+      } else {
+        iframeEl.src = state.currentUrl;
+      }
     });
     $('#mv-settings-btn').addEventListener('click', openDialog);
     $('#mv-dialog-close').addEventListener('click', closeDialog);
@@ -237,6 +247,9 @@
 
     render();
     iframeEl.src = state.currentUrl;
+    if (overlayEl && typeof overlayEl.focus === 'function') {
+      try { overlayEl.focus({ preventScroll: true }); } catch (_) {}
+    }
 
     return Object.freeze({
       getState: () => ({ ...state }),

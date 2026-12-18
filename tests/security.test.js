@@ -190,3 +190,46 @@ test('Dev watcher client hanya aktif di mode unpacked (tanpa update_url)', () =>
   assert.equal(isDevUnpacked({ version: '2.0.0' }), true);
   assert.equal(isDevUnpacked({ version: '2.0.0', update_url: 'https://clients2.google.com/service/update2/crx' }), false);
 });
+
+test('Regression Bug-01 & Bug-06: standalone register/unregister dynamic touch scripts & in-flight toggle guard', async () => {
+  const regScripts = new Map();
+  const mock = createMockChrome();
+  mock.scripting.registerContentScripts = async (list) => {
+    for (const s of list) regScripts.set(s.id, s);
+  };
+  mock.scripting.unregisterContentScripts = async ({ ids }) => {
+    for (const id of ids) regScripts.delete(id);
+  };
+  const bg = createBackgroundController(mock);
+
+  const reg = await bg.handleMessage(
+    { action: ACTIONS.REGISTER_STANDALONE },
+    { tab: { id: 70, url: 'chrome-extension://test-id/src/pages/preview.html' } }
+  );
+  assert.equal(reg.ok, true);
+  assert.equal(regScripts.size, 2);
+
+  // SYNC_SUBFRAME from chrome-extension:// must skip executeScript and go directly to sendMessage
+  const injectCountBefore = mock.injectedCalls.length;
+  await bg.handleMessage(
+    { action: ACTIONS.SYNC_SUBFRAME, touchMode: true },
+    { tab: { id: 70, url: 'chrome-extension://test-id/src/pages/preview.html' } }
+  );
+  assert.equal(mock.injectedCalls.length, injectCountBefore);
+
+  // Closing last standalone tab unregisters dynamic scripts
+  await bg.handleTabRemoved(70);
+  assert.equal(regScripts.size, 0);
+
+  // Concurrent double-toggle is serialized/guarded (second call gets busy: true)
+  const slowMock = createMockChrome();
+  slowMock.scripting.executeScript = async () => { await new Promise((r) => setTimeout(r, 30)); };
+  const slowBg = createBackgroundController(slowMock);
+  const [first, second] = await Promise.all([
+    slowBg.toggleTabMobileView({ id: 55, url: 'https://example.com' }),
+    slowBg.toggleTabMobileView({ id: 55, url: 'https://example.com' })
+  ]);
+  assert.equal(second.ok, true);
+  assert.equal(second.data.busy, true);
+  assert.ok(first);
+});

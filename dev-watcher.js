@@ -9,6 +9,7 @@ const PORT = 8897;
 const HOST = '127.0.0.1';
 const WATCH_DIR = __dirname;
 const WATCHED_EXTS = new Set(['.js', '.css', '.html']);
+const MAX_WAITING_CLIENTS = 32;
 
 function isWatchedFile(relPath) {
   if (typeof relPath !== 'string' || relPath.trim() === '') return false;
@@ -20,6 +21,7 @@ function isWatchedFile(relPath) {
 }
 
 function sendJson(res, statusCode, payload) {
+  if (res.writableEnded) return;
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
@@ -55,19 +57,26 @@ function createWatcherServer(options = {}) {
     }, 250);
   }
 
+  function registerWatcher(w, label) {
+    w.on('error', (err) => {
+      console.error(`[-] FSWatcher error (${label}):`, err && err.message ? err.message : err);
+    });
+    watchers.push(w);
+  }
+
   if (attachFsWatch) {
     try {
       const rootWatcher = fs.watch(rootDir, { recursive: false }, (_ev, filename) => {
         if (filename === 'manifest.json') scheduleReload('manifest.json');
       });
-      watchers.push(rootWatcher);
+      registerWatcher(rootWatcher, 'root');
 
       const srcDir = path.join(rootDir, 'src');
       if (fs.existsSync(srcDir)) {
         const srcWatcher = fs.watch(srcDir, { recursive: true }, (_ev, filename) => {
           if (filename) scheduleReload(`src/${filename}`);
         });
-        watchers.push(srcWatcher);
+        registerWatcher(srcWatcher, 'src');
       }
       console.log(`[+] Inotify attached: manifest.json + src/ (${rootDir})`);
     } catch (err) {
@@ -94,15 +103,19 @@ function createWatcherServer(options = {}) {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (urlPath === '/wait-reload') {
+      if (waitingClients.length >= MAX_WAITING_CLIENTS) {
+        const oldest = waitingClients.shift();
+        if (oldest) sendJson(oldest, 200, { reload: false });
+      }
       waitingClients.push(res);
       const drop = () => {
         const idx = waitingClients.indexOf(res);
         if (idx !== -1) waitingClients.splice(idx, 1);
       };
-      req.on('close', drop);
+      res.on('close', drop);
       req.setTimeout(45000, () => {
         drop();
-        if (!res.writableEnded) sendJson(res, 200, { reload: false });
+        sendJson(res, 200, { reload: false });
       });
       return;
     }
@@ -117,6 +130,10 @@ function createWatcherServer(options = {}) {
     }
 
     sendJson(res, 404, { error: 'NOT_FOUND' });
+  });
+
+  server.on('error', (err) => {
+    console.error('[-] Dev watcher server error:', err && err.message ? err.message : err);
   });
 
   function close() {
@@ -135,10 +152,13 @@ function createWatcherServer(options = {}) {
 }
 
 if (require.main === module) {
-  const { server } = createWatcherServer({ attachFsWatch: true });
-  server.listen(PORT, HOST, () => {
+  const watcher = createWatcherServer({ attachFsWatch: true });
+  watcher.server.listen(PORT, HOST, () => {
     console.log(`[*] Mobile View Dev Watcher running on http://${HOST}:${PORT}`);
   });
+  const shutdown = () => watcher.close().finally(() => process.exit(0));
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-module.exports = { isWatchedFile, createWatcherServer };
+module.exports = { isWatchedFile, createWatcherServer, MAX_WAITING_CLIENTS };

@@ -50,7 +50,8 @@
       if (!store) return {};
       const res = await store.get(SESSION_KEY);
       return (res && res[SESSION_KEY] && typeof res[SESSION_KEY] === 'object') ? { ...res[SESSION_KEY] } : {};
-    } catch (_) {
+    } catch (err) {
+      console.warn('[Mobile View] session read failed:', err && err.message ? err.message : err);
       return {};
     }
   }
@@ -59,7 +60,13 @@
     try {
       const store = api && api.storage && api.storage.session;
       if (store) await store.set({ [SESSION_KEY]: map });
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Mobile View] session write failed:', err && err.message ? err.message : err);
+    }
+  }
+
+  function hasStandaloneActive(map) {
+    return Object.values(map || {}).some((entry) => entry && entry.mode === 'standalone');
   }
 
   /**
@@ -81,7 +88,7 @@
       const map = await readActiveTabs(api);
       map[String(tabId)] = { ruleId: rule.id, mode: mode || 'overlay', openedAt: Date.now() };
       await writeActiveTabs(api, map);
-      return { ok: true, data: { ruleId: rule.id, tabId } };
+      return { ok: true, data: { ruleId: rule.id, tabId, hasStandalone: hasStandaloneActive(map) } };
     } catch (err) {
       return {
         ok: false,
@@ -106,7 +113,7 @@
       const map = await readActiveTabs(api);
       delete map[String(tabId)];
       await writeActiveTabs(api, map);
-      return { ok: true, data: { ruleId, tabId } };
+      return { ok: true, data: { ruleId, tabId, hasStandalone: hasStandaloneActive(map) } };
     } catch (err) {
       return {
         ok: false,
@@ -153,7 +160,10 @@
         }
       }
       if (changed) await writeActiveTabs(api, map);
-      return { ok: true, data: { removedRuleIds: removeRuleIds, removedTabIds } };
+      return {
+        ok: true,
+        data: { removedRuleIds: removeRuleIds, removedTabIds, hasStandalone: hasStandaloneActive(map) }
+      };
     } catch (err) {
       return {
         ok: false,
@@ -167,6 +177,7 @@
     ruleIdForTab,
     buildTabRule,
     readActiveTabs,
+    hasStandaloneActive,
     enableTabDnr,
     disableTabDnr,
     sweepOrphanDnrRules

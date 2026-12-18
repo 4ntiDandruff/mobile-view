@@ -36,3 +36,8 @@ test('AC-08: shortcut valid dan Esc bertingkat (tutup modal dulu sebelum tutup s
   assert.equal(evaluateShortcutEvent({ key: 'Escape', target: bodyTarget }, true), 'close_modal');
   assert.equal(evaluateShortcutEvent({ key: 'Escape', target: bodyTarget }, false), 'close_studio');
 });
+
+test('Regression Bug-02: Escape tetap menutup modal/studio meski target fokus adalah INPUT', () => {
+  assert.equal(evaluateShortcutEvent({ key: 'Escape', target: { tagName: 'INPUT' } }, true), 'close_modal');
+  assert.equal(evaluateShortcutEvent({ key: 'Escape', target: { tagName: 'INPUT' } }, false), 'close_studio');
+});

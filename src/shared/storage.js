@@ -1,4 +1,4 @@
-// Unified chrome.storage.local preference validator & v1->v2 migrator
+// Unified chrome.storage.local preference validator, atomic queue & v1->v2 migrator
 (function (root) {
   'use strict';
 
@@ -10,6 +10,8 @@
   const VALID_SCALES = new Set(['fit', '1.0']);
   const VALID_DEVICES = new Set(devicesMod ? devicesMod.DEVICE_ORDER : ['iphone15pro', 'galaxys24', 'iphonese', 'ipadmini']);
   const ALLOWED_PATCH_KEYS = new Set(['theme', 'device', 'scaleMode', 'landscape', 'touchMode']);
+  const writeQueues = new WeakMap();
+  let fallbackQueue = Promise.resolve();
 
   const DEFAULT_PREFS = Object.freeze({
     schemaVersion: 2,
@@ -119,27 +121,42 @@
       const migrated = hasLegacy ? migrateLegacyPrefs(legacy) : { ...DEFAULT_PREFS };
       await area.set({ [prefsKey]: migrated });
       return migrated;
-    } catch (_) {
+    } catch (err) {
+      console.warn('[Mobile View] loadPrefs fallback to defaults:', err && err.message ? err.message : err);
       return { ...DEFAULT_PREFS };
     }
   }
 
-  async function savePrefPatch(patch, areaOverride) {
+  function enqueueWrite(area, task) {
+    const prev = area ? (writeQueues.get(area) || Promise.resolve()) : fallbackQueue;
+    const run = prev.catch(() => {}).then(task);
+    const tail = run.catch(() => {});
+    if (area) {
+      writeQueues.set(area, tail);
+    } else {
+      fallbackQueue = tail;
+    }
+    return run;
+  }
+
+  function savePrefPatch(patch, areaOverride) {
     const check = validatePrefPatch(patch);
-    if (!check.ok) return check;
+    if (!check.ok) return Promise.resolve(check);
 
     const area = resolveStorageArea(areaOverride);
     const prefsKey = constants ? constants.PREFS_KEY : 'mv_prefs_v2';
-    const current = await loadPrefs(area);
-    const next = { ...current, ...check.data, schemaVersion: 2 };
-    if (area) {
-      try {
-        await area.set({ [prefsKey]: next });
-      } catch (err) {
-        return errPref(err && err.message ? err.message : 'Storage write failed');
+    return enqueueWrite(area, async () => {
+      const current = await loadPrefs(area);
+      const next = { ...current, ...check.data, schemaVersion: 2 };
+      if (area) {
+        try {
+          await area.set({ [prefsKey]: next });
+        } catch (err) {
+          return errPref(err && err.message ? err.message : 'Storage write failed');
+        }
       }
-    }
-    return { ok: true, data: next };
+      return { ok: true, data: next };
+    });
   }
 
   const api = Object.freeze({

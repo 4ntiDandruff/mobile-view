@@ -141,3 +141,27 @@ test('AC-04: url-guard hanya izinkan http/https/file dan tolak skema berbahaya',
     assert.equal(res.fallbackUrl, DEFAULT_URL);
   }
 });
+
+test('Regression Bug-07: concurrent savePrefPatch tidak kehilangan update (serialized write queue)', async () => {
+  const store = {};
+  const slowArea = {
+    async get(k) {
+      await new Promise((r) => setTimeout(r, 10));
+      if (Array.isArray(k)) return {};
+      return k in store ? { [k]: store[k] } : {};
+    },
+    async set(obj) {
+      await new Promise((r) => setTimeout(r, 10));
+      Object.assign(store, obj);
+    }
+  };
+  await Promise.all([
+    savePrefPatch({ landscape: true }, slowArea),
+    savePrefPatch({ theme: 'light' }, slowArea),
+    savePrefPatch({ touchMode: false }, slowArea)
+  ]);
+  const finalPrefs = await loadPrefs(slowArea);
+  assert.equal(finalPrefs.landscape, true);
+  assert.equal(finalPrefs.theme, 'light');
+  assert.equal(finalPrefs.touchMode, false);
+});
