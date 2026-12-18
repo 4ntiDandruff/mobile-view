@@ -128,9 +128,14 @@
                 <span>Arsitek: Cak Hizam Nahari (Megapass Intra Solusindo)</span>
                 <span>Rilis v2.0.0: Injeksi on-demand, tab-scoped DNR, live touch toggle, Shadow DOM borderless.</span>
               </div>
-              <a class="mv-link-btn" href="https://github.com/4ntiDandruff/mobile-view" target="_blank" rel="noopener noreferrer">
-                ${I.github}<span>GitHub (@4ntiDandruff/mobile-view)</span>
-              </a>
+              <div class="mv-about-links">
+                <a class="mv-link-btn" href="https://github.com/4ntiDandruff/mobile-view" target="_blank" rel="noopener noreferrer">
+                  ${I.github}<span>GitHub (@4ntiDandruff/mobile-view)</span>
+                </a>
+                <a class="mv-link-btn" href="https://megapass.web.id/teknisi/" target="_blank" rel="noopener noreferrer">
+                  ${I.globe}<span>Megapass Teknisi</span>
+                </a>
+              </div>
             </div>
           </section>
         </dialog>

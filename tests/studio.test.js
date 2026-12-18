@@ -7,7 +7,7 @@ const { ICONS } = require('../src/studio/icons.js');
 const { evaluateShortcutEvent } = require('../src/studio/controller.js');
 
 test('AC-10 & R4: seluruh ikon studio adalah inline SVG solid 24x24 tanpa wireframe stroke', () => {
-  const expectedNames = ['phone', 'rotate', 'touch', 'inspect', 'reload', 'sun', 'moon', 'settings', 'close', 'github'];
+  const expectedNames = ['phone', 'rotate', 'touch', 'inspect', 'reload', 'sun', 'moon', 'settings', 'close', 'github', 'globe'];
   for (const name of expectedNames) {
     const svg = ICONS[name];
     assert.equal(typeof svg, 'string', `Missing icon ${name}`);

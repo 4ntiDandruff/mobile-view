@@ -247,11 +247,11 @@ dialog.mv-dialog::backdrop { background-color: rgba(0, 0, 0, 0.62); }
   gap: 10px;
 }
 .mv-about-meta { font-size: 13px; color: var(--mv-fg-muted); display: flex; flex-direction: column; gap: 4px; text-wrap: pretty; }
+.mv-about-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mv-link-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  align-self: flex-start;
   min-height: 44px;
   padding: 0 14px;
   border-radius: 9px;
