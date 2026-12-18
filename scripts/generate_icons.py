@@ -5,7 +5,6 @@ Gaya: Flat Modern Minimalis (Referensi: cekweb.megapass.web.id & pastree.megapas
 Warna: Solid Electric Blue (#0071E3), Pure White (#FFFFFF), Electric Cyan Accent (#64D2FF)
 """
 
-import os
 import shutil
 import subprocess
 from pathlib import Path

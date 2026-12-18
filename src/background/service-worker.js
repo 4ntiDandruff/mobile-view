@@ -24,7 +24,6 @@ if (typeof importScripts === 'function' && !(globalThis.__MV__ && globalThis.__M
     'src/shared/constants.js',
     'src/shared/devices.js',
     'src/shared/storage.js',
-    'src/shared/url-guard.js',
     'src/studio/icons.js',
     'src/studio/template.js',
     'src/studio/controller.js',
