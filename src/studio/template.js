@@ -133,7 +133,7 @@
                   ${I.github}<span>GitHub (@4ntiDandruff/mobile-view)</span>
                 </a>
                 <a class="mv-link-btn" href="https://megapass.web.id/teknisi/" target="_blank" rel="noopener noreferrer">
-                  ${I.globe}<span>Megapass Teknisi</span>
+                  ${I.globe}<span>Profil Pengembang</span>
                 </a>
               </div>
             </div>
