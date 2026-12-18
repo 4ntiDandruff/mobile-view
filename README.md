@@ -47,6 +47,7 @@ mobile-view/
 │   ├── studio/      # icons.js, template.js, controller.js, studio.css
 │   ├── content/     # overlay.js
 │   ├── pages/       # preview.html, preview.js
+│   ├── inspect/     # picker.js (direct click-to-copy AI)
 │   └── touch/       # subframe.js, main-world-shim.js
 └── tests/           # devices, storage, security, studio, touch-watcher, breakit
 ```
@@ -54,13 +55,13 @@ mobile-view/
 ## Instalasi & Pintasan Keyboard
 1. Buka `chrome://extensions` (Chrome, Brave, atau Edge) -> aktifkan **Developer mode**.
 2. Klik **Load unpacked** -> pilih direktori repositori ini.
-3. Pintasan: `Alt+M` (toggle), `R` (putar), `S` (touch live), `T` (tema Dark/Light), `,` (setelan), `Esc` (tutup modal / tutup studio).
+3. Pintasan: `Alt+M` (toggle), `R` (putar), `S` (touch live), `I` (inspect copy untuk AI), `T` (tema Dark/Light), `,` (setelan), `Esc` (tutup modal / tutup studio).
 
 ## Verifikasi & Smoke Test
 ```bash
 ./scripts/check.sh
 ```
-Seluruh 30 pengujian (`AC-01..AC-10` + Break-It Pass), audit sintaks, plafon `<300` baris, kemurnian CSS, dan OPSEC scan wajib keluar dengan `exit 0`.
+Seluruh 36 pengujian (`AC-01..AC-10` + Break-It Pass), audit sintaks, plafon `<300` baris, kemurnian CSS, dan OPSEC scan wajib keluar dengan `exit 0`.
 
 ## Dokumentasi Kerja
 - [Ringkasan & Batasan Sistem](docs/BRIEF.md)

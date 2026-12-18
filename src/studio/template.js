@@ -42,6 +42,9 @@
             <button type="button" id="mv-touch-btn" class="mv-btn" title="Simulasi Touchscreen (S)">
               ${I.touch}<span class="mv-label">Touch</span><span class="mv-kbd">S</span>
             </button>
+            <button type="button" id="mv-inspect-btn" class="mv-btn" title="Inspect Elemen untuk AI (I)">
+              ${I.inspect}<span class="mv-label">Inspect</span><span class="mv-kbd">I</span>
+            </button>
             <button type="button" id="mv-reload-btn" class="mv-btn" title="Muat Ulang Layar" aria-label="Muat Ulang Layar">
               ${I.reload}
             </button>
@@ -65,10 +68,11 @@
             <div id="mv-phone-frame" class="mv-phone-frame">
               <div id="mv-hw-buttons"></div>
               <div id="mv-screen-container" class="mv-screen-container">
-                <iframe id="mv-viewport-iframe" name="${frameName}" src="about:blank" title="Viewport Mobile"></iframe>
+                <iframe id="mv-viewport-iframe" name="${frameName}" src="about:blank" title="Viewport Mobile" allow="clipboard-write"></iframe>
               </div>
             </div>
           </div>
+          <div id="mv-toast" class="mv-toast mv-hidden" role="status" aria-live="polite"></div>
         </main>
 
         <dialog id="mv-settings-dialog" class="mv-dialog" closedby="any" aria-labelledby="mv-dialog-title">

@@ -7,7 +7,7 @@
 ## Lingkup (In Scope)
 - Toggle 1-klik toolbar, shortcut `Alt+M` (multi-window resilient), dan menu klik kanan (`contextMenus`).
 - Injeksi on-demand berbasis Shadow DOM (`adoptedStyleSheets`) pada tab `http://`, `https://`, dan `file://` (jika izin akses file aktif), serta fallback tab standalone (`src/pages/preview.html`) untuk halaman terproteksi (`chrome://`, `edge://`, `about:`, Chrome Web Store).
-- 4 preset perangkat 1:1 (`iphone15pro` 393x852, `galaxys24` 360x780, `iphonese` 375x667, `ipadmini` 768x1024), radius bezel konsentris, tombol hardware non-tablet, rotasi (`R`), skala always-fit proporsional terpusat, reload `#hash`-safe, tema Dark/Light (`T`), modal `<dialog closedby="any">` (`,`), dan `Esc` bertingkat.
+- 4 preset perangkat 1:1 (`iphone15pro` 393x852, `galaxys24` 360x780, `iphonese` 375x667, `ipadmini` 768x1024), radius bezel konsentris, tombol hardware non-tablet, rotasi (`R`), skala always-fit proporsional terpusat, reload `#hash`-safe, tema Dark/Light (`T`), modal `<dialog closedby="any">` (`,`), Inspect elemen 1-klik salin konteks AI (`I`, `ArrowUp`/`ArrowDown` parent/child, `Shift+Klik`), dan `Esc` bertingkat.
 - Tab-scoped `declarativeNetRequest.updateSessionRules` per `tabId` (overlay & standalone) dengan pembersihan otomatis saat tutup dan *orphan sweep*.
 - Simulator touchscreen subframe khusus `window.name === '__mv_studio_viewport__'` dengan live toggle ON/OFF (`S`) tanpa reload, drag-to-scroll inersia (`0.92`), native `TouchEvent`, dan shim MAIN world `maxTouchPoints`.
 - Preferensi lokal `mv_prefs_v2` di `chrome.storage.local` (migrasi otomatis dari key legacy `mv_*`) + state sesi tab di `chrome.storage.session`.

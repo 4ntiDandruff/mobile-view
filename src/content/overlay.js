@@ -68,7 +68,6 @@
     host.id = HOST_ID;
     const shadowRoot = host.attachShadow({ mode: 'open' });
     applyShadowCss(shadowRoot, payload.cssText);
-
     (document.body || document.documentElement).appendChild(host);
 
     activeInstance = controllerMod.mountStudio({
@@ -77,11 +76,11 @@
       initialPrefs: payload.prefs,
       version: payload.version,
       onClose: () => unmountOverlay(true),
-      onSyncSubframe: (touchMode) => {
+      onSyncSubframe: (syncPayload) => {
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
           chrome.runtime.sendMessage({
             action: constants.ACTIONS.SYNC_SUBFRAME,
-            touchMode: Boolean(touchMode)
+            ...syncPayload
           }).catch(() => {});
         }
       }
@@ -90,9 +89,14 @@
 
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (!message || message.action !== constants.ACTIONS.TOGGLE_OVERLAY) return false;
-      const existing = document.getElementById(HOST_ID);
-      if (existing) {
+      if (!message) return false;
+      if (message.action === constants.ACTIONS.INSPECT_CAPTURED && activeInstance) {
+        activeInstance.handleInspectCaptured(message);
+        sendResponse({ ok: true });
+        return true;
+      }
+      if (message.action !== constants.ACTIONS.TOGGLE_OVERLAY) return false;
+      if (document.getElementById(HOST_ID)) {
         unmountOverlay(false);
         sendResponse({ ok: true, data: { mounted: false } });
       } else {

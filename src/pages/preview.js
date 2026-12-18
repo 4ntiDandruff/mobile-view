@@ -70,15 +70,24 @@
           window.close();
         }
       },
-      onSyncSubframe: (touchMode) => {
+      onSyncSubframe: (syncPayload) => {
         if (hasExt) {
           chrome.runtime.sendMessage({
             action: constants.ACTIONS.SYNC_SUBFRAME,
-            touchMode: Boolean(touchMode)
+            ...syncPayload
           }).catch(() => {});
         }
       }
     });
+
+    if (hasExt && chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (!message || message.action !== constants.ACTIONS.INSPECT_CAPTURED) return false;
+        instance.handleInspectCaptured(message);
+        sendResponse({ ok: true });
+        return true;
+      });
+    }
 
     const modalParam = params.get('modal');
     if (modalParam === 'prefs' || modalParam === 'about') {
