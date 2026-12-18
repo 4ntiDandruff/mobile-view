@@ -35,8 +35,8 @@ Ekstensi Chromium Manifest V3 zero-bloat untuk pratinjau tampilan mobile 1:1 dal
 mobile-view/
 ├── manifest.json
 ├── dev-watcher.js
-├── blueprint.md
 ├── LICENSE / PRIVACY.md / CHANGELOG.md / README.md
+├── docs/          # BRIEF.md, adr/0001..0005, RUNBOOK.md
 ├── icons/
 ├── scripts/
 │   ├── check.sh
@@ -60,7 +60,12 @@ mobile-view/
 ```bash
 ./scripts/check.sh
 ```
-Seluruh 27 pengujian (`AC-01..AC-10` + Break-It Pass), audit sintaks, plafon `<300` baris, kemurnian CSS, dan OPSEC scan wajib keluar dengan `exit 0`.
+Seluruh 30 pengujian (`AC-01..AC-10` + Break-It Pass), audit sintaks, plafon `<300` baris, kemurnian CSS, dan OPSEC scan wajib keluar dengan `exit 0`.
+
+## Dokumentasi Kerja
+- [Ringkasan & Batasan Sistem](docs/BRIEF.md)
+- [Keputusan Arsitektur (ADR 0001-0005)](docs/adr/)
+- [Prosedur Operasi & Insiden (RUNBOOK)](docs/RUNBOOK.md)
 
 ## Lisensi & Atribusi
 Lisensi MIT - Copyright (c) 2026 Hizam Nahari / Megapass Intra Solusindo. Nama merek perangkat (iPhone, Galaxy, iPad, Chrome) disebut murni sebagai *nominative fair use* tanpa afiliasi.
